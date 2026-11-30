@@ -251,6 +251,8 @@ def simulate_reach(model: ArmModel, q0, target, controller, cfg: SimConfig | Non
         records["manip"].append(sing_status.manipulability)
         records["cond"].append(sing_status.condition_number)
         records["lam"].append(sing_status.damping_lambda)
+        # Note: reference integration uses velocity-clipped qd_new directly;
+        # physical joint acceleration is bounded by drive torque limits in the 1 kHz inner loop.
         qdd_new = np.clip((qd_new - qd_ref) / cfg.control_dt,
                           -cfg.max_qdd, cfg.max_qdd)
         q_new = q_ref + qd_new * cfg.control_dt

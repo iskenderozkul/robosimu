@@ -1,0 +1,137 @@
+"""Check that the numbers in the v4 manuscript (R4 markdown) match the repository reports.
+
+    python scripts/check_v4_manuscript.py ../makale/manuscript/main_v4_stereo_looming.md
+
+Checks Table 5 and 6 (reports/stereo_singularity.csv), Table 7 (reports/v4_shelf.json),
+Table 8 (reports/academic_benchmark.json, reports/R3/literature_models.json, reports/R2/retune_p.json),
+Table 10 (reports/R3/robustness_S1.json) and Table 11 (reports/R3/shelf_smoothness.json).
+Prints every mismatch; exit code 1 if any.
+"""
+import csv
+import collections
+import json
+import re
+import statistics as st
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+R = ROOT / "reports"
+bad = []
+
+
+def table(md, num):
+    i = md.index(f"Table: Table {num}.")
+    rows = []
+    for line in md[i:].split("\n")[1:]:
+        if not line.strip():
+            if rows:
+                break
+            continue
+        if not line.startswith("|"):
+            break
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if set("".join(cells)) <= set("-: "):
+            continue
+        rows.append(cells)
+    return rows[1:]
+
+
+def num(x):
+    m = re.search(r"-?\d+(\.\d+)?", x.replace("−", "-"))
+    return float(m.group(0)) if m else None
+
+
+def close(a, b, tol, what):
+    if a is None or b is None or abs(a - b) > tol:
+        bad.append(f"{what}: manuscript {a} vs report {b}")
+
+
+def main(md_path):
+    md = Path(md_path).read_text(encoding="utf-8")
+    # Table 8
+    rows = {(r["scenario_id"][:2], r["controller"]): r for r in json.load(open(R / "academic_benchmark.json"))["rows"]}
+    lit = {(r["scenario"][:2], r["controller"]): r for r in json.load(open(R / "R3" / "literature_models.json"))}
+    name = {"HDA": "hdap", "HLSL": "hlsl", "Governor (step onset)": "governor", "Smith predictor": "smith", "PID": "pid",
+            "LQR": "lqr", "Fixed gain ($k$ = 10)": "fixed", "HDA, uniform DLS": "hdap_plain_dls", "HLSL = governor": "hlsl",
+            "HDA, neck translation": "hdap", "HDA, static head (abl.)": "hdap_mono_static", "HDA, trunk rotation": "hdap",
+            "HDA, no trunk rotation (abl.)": "hdap_no_waist", "MJF (literature)": "mjf", "SIMC P (literature)": "simc"}
+    sc = None
+    for c in table(md, 8):
+        sc = c[0] or sc
+        if c[1].startswith("P\\*"):
+            continue
+        key = (sc, name[c[1]])
+        r = lit.get(key) or rows[key]
+        close(num(c[2]), round(r["final_error_mm_mean"], 2), 0.06, f"T8 {key} e_f")
+        close(num(c[3]), round(r["overshoot_pct_mean"], 2), 0.006, f"T8 {key} overshoot")
+        close(num(c[4].split("/")[0]), round(r["settled_rate_pct"] / 10), 0, f"T8 {key} settled")
+        if c[5] != "—":
+            close(num(c[5]), round(r["settling_time_s_mean"], 2), 0.006, f"T8 {key} Ts")
+        close(num(c[6]), round(r["fitts_tp_bps_mean"], 2), 0.006, f"T8 {key} TP")
+    # Table 9 / P*
+    rp = {(r["scenario"][:2], r["k"]): r for r in json.load(open(R / "R2" / "retune_p.json"))}
+    for c in table(md, 9):
+        s = "S" + re.search(r"S(\d)", c[0]).group(1)
+        r = rp[(s, float(c[1]))]
+        close(num(c[2].split("/")[0]), round(r["ts"], 2), 0.006, f"T9 {s} Ts")
+        close(num(c[3].split("/")[0]), round(r["os"], 2), 0.006, f"T9 {s} overshoot")
+    # Table 10
+    rb = {(r["condition"], r["controller"]): r for r in json.load(open(R / "R3" / "robustness_S1.json"))}
+    cond = {"Nominal": "nominal", "Slow servo": "servo_wn5", "Delay estimate × 0.5": "delay_x0.5", "Delay estimate × 2": "delay_x2"}
+    cn = {"HDA": "hdap", "Governor": "governor", "MJF": "mjf", "SIMC P": "simc"}
+    cur = None
+    for c in table(md, 10):
+        if c[0]:
+            cur = next(v for k, v in cond.items() if c[0].startswith(k))
+        r = rb[(cur, cn[c[1]])]
+        close(num(c[2].split("/")[0]), round(r["settled_rate_pct"] / 10), 0, f"T10 {cur} {c[1]} settled")
+        close(num(c[3]), round(r["overshoot_pct_mean"], 2), 0.006, f"T10 {cur} {c[1]} overshoot")
+        close(num(c[4]), round(r["final_error_mm_mean"], 2), 0.006, f"T10 {cur} {c[1]} e_f")
+    # Table 11
+    sm = json.load(open(R / "R3" / "shelf_smoothness.json"))
+    cn11 = {"HDA": "hdap", "HLSL": "hlsl", "Governor (step onset)": "governor", "MJF (literature)": "mjf",
+            "SIMC P (literature)": "simc", "PID": "pid", "Fixed gain": "fixed"}
+    for c in table(md, 11):
+        r = sm[cn11[c[0]]]
+        close(num(c[1]), round(r["ts"][0], 2), 0.006, f"T11 {c[0]} Ts")
+        close(num(c[4]), round(r["ldlj"][0], 1), 0.06, f"T11 {c[0]} LDLJ")
+        close(num(c[5]), round(r["peak_fraction"][0], 2), 0.006, f"T11 {c[0]} peak fraction")
+    # Table 7
+    sh = {(r["controller"], round(r["delay_s"] * 1000)): r for r in json.load(open(R / "v4_shelf.json"))}
+    nm7 = {"HDA": "hdap", "HLSL": "hlsl", "Step-onset governor": "governor"}
+    for c in table(md, 7):
+        r = sh[(nm7[c[0]], int(num(c[1])))]
+        close(num(c[2]), round(r["settling_time_s"][0], 2), 0.006, f"T7 {c[0]} Ts")
+        close(num(c[3]), round(r["overshoot_pct"][0], 2), 0.006, f"T7 {c[0]} overshoot")
+    # Tables 5 and 6
+    g = collections.defaultdict(list)
+    for x in csv.DictReader(open(R / "stereo_singularity.csv")):
+        g[(x["experiment"], x["baseline_mm"], x["disp_noise_px"], x["controller"], x["sing_mode"])].append(x)
+    nm5 = {"HLSL": "hlsl", "Step-onset governor": "governor_per_axis", "PID": "pid", "Fixed gain": "fixed", "LQR": "lqr"}
+    for c in table(md, 5):
+        v = g[("stereo_sweep", "65", c[0], nm5[c[1]], "human_wdls")]
+        close(num(c[3]), round(st.mean(float(a["overshoot_pct"]) for a in v), 2), 0.006, f"T5 {c[0]} {c[1]} overshoot")
+        close(num(c[5]), round(st.mean(float(a["onset_accel_mps2"]) for a in v), 2), 0.006, f"T5 {c[0]} {c[1]} onset")
+    nm6 = {"HLSL": "hlsl", "PID": "pid", "Fixed gain": "fixed", "LQR": "lqr"}
+    for c in table(md, 6):
+        mode = "human_wdls" if c[0].startswith("Weighted") else "plain_dls"
+        v = g[("singularity_reach", "65", "0.35", nm6[c[1]], mode)]
+        close(num(c[4]), round(st.mean(float(a["peak_torque_nm"]) for a in v), 1), 0.06, f"T6 {mode} {c[1]} torque")
+    # S4 inline 10-seed vision-mode check
+    s4v_path = R / "R2" / "s4_vision_modes.json"
+    if s4v_path.exists():
+        s4v = json.loads(s4v_path.read_text(encoding="utf-8"))["seeds_10"]
+        for k, expected in [("binocular", "0.59 ± 0.30"), ("mono_left", "1.77 ± 0.53"),
+                            ("mono_right", "2.17 ± 0.39"), ("mono_static_left", "171.24 ± 0.78")]:
+            got = f"{s4v[k]['ef_mean_mm']:.2f} ± {s4v[k]['ef_sd_pop_mm']:.2f}"
+            if got != expected or expected not in md:
+                bad.append(f"S4 vision mode {k}: report {got} vs expected {expected}")
+    print("checked; mismatches:", len(bad))
+    for b in bad:
+        print("  ", b)
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1]))

@@ -72,13 +72,17 @@ class GovernorCartesian:
     def _apply(self, delay: float) -> None:
         self.delay = max(0.0, float(delay))
         if self.exact_group_delay:
-            # V4.3 convention: no double counting; window n* adds (n*-1)T/2.
+            # Group delay of the moving average only: (n*-1)T/2.  This ignores the
+            # T/2 of the zero-order hold; for the sampled loop it over-estimates the
+            # admissible gain by 3-24 % (manuscript R2, Table 3).  Not recommended.
             n_max = max(1, int(math.floor(2.0 * self.delay / self.T)) + 1)
             self.n = np.maximum(1, np.minimum(self.n_req, n_max))
             self.n_max = int(self.n.max())
             self.delta_eff_vec = self.delay + (self.n - 1) * self.T / 2.0
         else:
-            # Legacy convention (keeps the 80-test baseline green).
+            # Recommended: (n-1)T/2 (moving-average group delay) + T/2 (zero-order
+            # hold) = nT/2.  Within 1.8 % of the exact sampled-loop non-oscillation
+            # gain (manuscript R2, Section 2.4).
             n_max = max(1, int(math.floor(2.0 * self.delay / self.T)))
             self.n = np.maximum(1, np.minimum(self.n_req, n_max))
             self.n_max = int(self.n.max())
@@ -315,9 +319,10 @@ class LqrCartesian:
     The controller has no delay model and no delay-adaptive gain; it is the
     model-based comparator.  Its acceleration command is integrated to the
     velocity command, so it carries the extra phase lag that a real LQR
-    velocity servo would have.  The default weights put the gains at
-    k1 = 20, k2 = 8, chosen to minimise movement time at the nominal 30 ms
-    delay with no overshoot; the gains are then frozen for every condition.
+    velocity servo would have.  The default weights (q_pos = 9, q_vel = 0.5,
+    r = 0.01) put the gains at k1 = 30.0, k2 = 12.45, chosen to minimise
+    movement time at the nominal 30 ms delay with penetration below 4 mm
+    (reports/baseline_tuning.md); the gains are then frozen for every condition.
     """
 
     name = "lqr"
@@ -405,6 +410,12 @@ def make_controller(name: str, delay: float = 0.06, fps: float = 100.0,
     ``c``/``clip_kappa`` configure the delay-scaled law (``dps``).
     """
     name = name.lower()
+    if name in ("simc", "mjf"):
+        # literature reference models (manuscript R3): SIMC P and Hoff-Arbib minimum jerk
+        from .literature import MinimumJerkFeedback, SimcProportional
+        if name == "simc":
+            return SimcProportional(delay=delay, control_dt=control_dt, vmax=vmax, eps=eps)
+        return MinimumJerkFeedback(delay=delay, control_dt=control_dt, vmax=vmax, eps=eps)
     if name in ("v43", "v4.3"):
         # V4.3 zero-oracle controller: emits 5 joint rates, not Cartesian v.
         from .v43 import V43Controller

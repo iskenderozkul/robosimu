@@ -102,6 +102,3 @@ def drive(motor: MotorSpec, tau_joint: float, qd: float, dt: float,
         over_continuous=over,
     )
 
-
-def drive_all(motor_specs: list[MotorSpec], tau, qd, dt: float) -> list[MotorState]:
-    return [drive(m, float(t), float(v), dt) for m, t, v in zip(motor_specs, tau, qd)]

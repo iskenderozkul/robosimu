@@ -1,4 +1,10 @@
-﻿"""Self-contained interactive Human-Like Stereo Looming & Singularity Workbench HTML template.
+﻿"""LEGACY template of the browser workbench (kept for tests and the `html` CLI command).
+
+The maintained workbench is figures/human_arm_workbench.html (Turkish) and
+figures/human_arm_workbench_en.html (English); they are edited directly and are newer than this
+template.  Do not regenerate them from here.
+
+Self-contained interactive Human-Like Stereo Looming & Singularity Workbench HTML template.
 Designed with a restrained scholarly monograph & laboratory instrument aesthetic (neutral stone paper,
 crisp hairline borders, Oxford navy & muted burgundy accents, Crimson Pro / Source Sans 3 / Consolas typography).
 Simulates:
@@ -8936,8 +8942,10 @@ document.getElementById('btnSelfCalibration').addEventListener('click', runSelfC
 //   Durum 1 (fren aktif)   -> son duruşun yakınında arama (prior = asılı bölge)
 //   Durum 2 (frensiz)      -> yerçekimi sarkması, potansiyel minimumu bölgesi
 //   Durum 3 (enerji yok)   -> mikro darbelerle optik-akış tabanlı keşif
-// Bu fonksiyon mikro enerji darbe dizisi uygular, stereo kameraların algıladığı
-// hareketli pikselleri (optik akış) taklit eder ve visuomotor eşlemeyi kurar.
+// Bu fonksiyon mikro enerji darbe dizisini ŞEMATİK olarak gösterir. NOT (R1 dürüstlük
+// notu): optik akış piksel sayıları ve son konum hatası Math.random() ile üretilen
+// örnek değerlerdir; gerçek bir kalibrasyon hesabı yapılmaz ve makalede sonuç olarak
+// raporlanmaz. Gerçek kalibrasyon donanım (Faz-2) kapsamındadır.
 function runSelfCalibration() {
   stopPlay();
   enterSetupMode();
@@ -8975,7 +8983,7 @@ function runSelfCalibration() {
     state.calibration.posErrMm = 1.2 + Math.random() * 1.6;
     state.calibration.visuomotorReady = true;
     setModeBanner('done',
-      `İLK UYANIŞ TAMAM — ${state.calibration.pulses} darbe / ${state.calibration.timeS.toFixed(1)} s / konum hatası ≈ ${state.calibration.posErrMm.toFixed(1)} mm — visuomotor eşleme kuruldu`);
+      `İLK UYANIŞ TAMAM (ŞEMATİK GÖSTERİM — optik akış ve hata değerleri örnek amaçlıdır, fiziksel olarak hesaplanmaz) — ${state.calibration.pulses} darbe / ${state.calibration.timeS.toFixed(1)} s / konum hatası ≈ ${state.calibration.posErrMm.toFixed(1)} mm — visuomotor eşleme kuruldu`);
     // Kalibrasyon bitince doğrudan kontrollü ulaşıma geçer
     setTimeout(() => { syncControlsFromUI(); runAndAnimate(); }, 650);
   }, 420);
@@ -10191,7 +10199,8 @@ function runAcademicBenchmarkSuiteJS() {
       };
       ctrls.forEach(c => {
         state.visionMode = sc.visionMode;
-        const sing = (sc.id === 'S3' && (c === 'pid' || c === 'lqr' || c === 'fixed')) ? 'plain_dls' : 'human_wdls';
+        // R1 fairness fix: identical joint routing for every controller.
+        const sing = 'human_wdls';
         state.singMode = sing;
         const rec = runSimulationForController(c, sing, { isGhost: true, disableWaistSync: !sc.waistSync });
         const m = rec.metrics;

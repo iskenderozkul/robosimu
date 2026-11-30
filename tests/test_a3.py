@@ -11,7 +11,7 @@ import numpy as np
 
 from robosimu import a3, pareto
 from robosimu.controllers import DelayScaledP, GovernorCartesian, make_controller
-from robosimu.tasks import (tune_targets, test_targets, ood_targets,
+from robosimu.tasks import (tune_targets, test_targets as _test_targets, ood_targets,
                             assert_disjoint, ood_is_outside_envelope)
 
 KAPPA = 1.0 / math.e
@@ -87,7 +87,7 @@ class T6_TuneOnly(unittest.TestCase):
             mod.tune_delay(0.06, cs, (0, 1, 2))
         tune_amps = set(tune_targets((0, 1, 2)).amplitudes)
         self.assertTrue(set(seen) <= tune_amps)
-        self.assertFalse(set(seen) & set(test_targets((0, 1, 2)).amplitudes))
+        self.assertFalse(set(seen) & set(_test_targets((0, 1, 2)).amplitudes))
         self.assertFalse(set(seen) & set(ood_targets((0, 1, 2)).amplitudes))
 
 
@@ -107,7 +107,7 @@ class T7_Misreport(unittest.TestCase):
 class T8_Cmax(unittest.TestCase):
     def test_c_max_near_inv_e(self):
         cs = np.linspace(0.10, 0.60, 26)   # 0.02 step: grid resolution << tol
-        scan = pareto.scan_c("dps", 0.06, cs, test_targets((0, 1, 2)), (0, 1, 2))
+        scan = pareto.scan_c("dps", 0.06, cs, _test_targets((0, 1, 2)), (0, 1, 2))
         cm = pareto.c_max(scan)
         self.assertIsNotNone(cm)
         self.assertLessEqual(abs(cm - KAPPA), 0.05)

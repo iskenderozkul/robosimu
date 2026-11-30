@@ -111,6 +111,35 @@
     {
       "scenario_id": "S1_nominal_binocular",
       "scenario_title": "S1: Nominal Binoküler Stereo (60 ms, 0.25 px)",
+      "controller": "smith",
+      "base_controller": "smith",
+      "vision_mode": "binocular",
+      "singularity_avoidance": true,
+      "waist_deg": 0.0,
+      "neck_baseline_mm": 64.0,
+      "reach_dist_cm": 27.9,
+      "final_error_mm_mean": 1.41,
+      "final_error_mm_sd": 0.61,
+      "overshoot_pct_mean": 4.58,
+      "overshoot_pct_sd": 0.4,
+      "final_error_mm_ci95_lo": 1.04,
+      "final_error_mm_ci95_hi": 1.79,
+      "settling_time_s_mean": 1.737,
+      "settling_time_s_sd": 0.212,
+      "settled_rate_pct": 100.0,
+      "fitts_id_e_bits": 2.99,
+      "fitts_tp_bps_mean": 1.75,
+      "fitts_tp_bps_sd": 0.19,
+      "e_init_mm_mean": 154.3,
+      "e_init_mm_sd": 9.8,
+      "t_comp_pct_mean": 85.7,
+      "min_w": 0.0326,
+      "peak_torque_nm": 28.0,
+      "energy_j": 24.1
+    },
+    {
+      "scenario_id": "S1_nominal_binocular",
+      "scenario_title": "S1: Nominal Binoküler Stereo (60 ms, 0.25 px)",
       "controller": "pid",
       "base_controller": "pid",
       "vision_mode": "binocular",
@@ -281,6 +310,35 @@
       "min_w": 0.0326,
       "peak_torque_nm": 27.9,
       "energy_j": 23.1
+    },
+    {
+      "scenario_id": "S2_high_latency_120ms",
+      "scenario_title": "S2: Yüksek Gecikme Stresi (120 ms, 0.35 px — Lambert-W)",
+      "controller": "smith",
+      "base_controller": "smith",
+      "vision_mode": "binocular",
+      "singularity_avoidance": true,
+      "waist_deg": 0.0,
+      "neck_baseline_mm": 64.0,
+      "reach_dist_cm": 27.9,
+      "final_error_mm_mean": 5.2,
+      "final_error_mm_sd": 3.26,
+      "overshoot_pct_mean": 6.81,
+      "overshoot_pct_sd": 0.46,
+      "final_error_mm_ci95_lo": 3.32,
+      "final_error_mm_ci95_hi": 7.25,
+      "settling_time_s_mean": 2.982,
+      "settling_time_s_sd": 0.376,
+      "settled_rate_pct": 50.0,
+      "fitts_id_e_bits": 2.96,
+      "fitts_tp_bps_mean": 0.93,
+      "fitts_tp_bps_sd": 0.13,
+      "e_init_mm_mean": 136.7,
+      "e_init_mm_sd": 15.5,
+      "t_comp_pct_mean": 91.5,
+      "min_w": 0.0326,
+      "peak_torque_nm": 28.5,
+      "energy_j": 29.0
     },
     {
       "scenario_id": "S2_high_latency_120ms",
@@ -459,31 +517,60 @@
     {
       "scenario_id": "S3_extended_singularity",
       "scenario_title": "S3: Sınır / Tekillik Yakını Uzak Uzanma (human_wdls vs plain_dls)",
-      "controller": "pid",
-      "base_controller": "pid",
+      "controller": "smith",
+      "base_controller": "smith",
       "vision_mode": "binocular",
-      "singularity_avoidance": false,
+      "singularity_avoidance": true,
       "waist_deg": 0.0,
       "neck_baseline_mm": 64.0,
       "reach_dist_cm": 41.7,
-      "final_error_mm_mean": 2.81,
-      "final_error_mm_sd": 2.01,
-      "overshoot_pct_mean": 4.19,
-      "overshoot_pct_sd": 0.2,
-      "final_error_mm_ci95_lo": 1.72,
-      "final_error_mm_ci95_hi": 4.14,
-      "settling_time_s_mean": 3.327,
-      "settling_time_s_sd": 0.451,
+      "final_error_mm_mean": 2.52,
+      "final_error_mm_sd": 1.75,
+      "overshoot_pct_mean": 1.94,
+      "overshoot_pct_sd": 0.34,
+      "final_error_mm_ci95_lo": 1.52,
+      "final_error_mm_ci95_hi": 3.69,
+      "settling_time_s_mean": 3.258,
+      "settling_time_s_sd": 0.921,
       "settled_rate_pct": 90.0,
       "fitts_id_e_bits": 3.52,
-      "fitts_tp_bps_mean": 1.05,
-      "fitts_tp_bps_sd": 0.16,
-      "e_init_mm_mean": 291.8,
-      "e_init_mm_sd": 7.2,
-      "t_comp_pct_mean": 92.6,
+      "fitts_tp_bps_mean": 1.14,
+      "fitts_tp_bps_sd": 0.37,
+      "e_init_mm_mean": 296.5,
+      "e_init_mm_sd": 6.3,
+      "t_comp_pct_mean": 92.2,
+      "min_w": 0.0326,
+      "peak_torque_nm": 37.4,
+      "energy_j": 55.3
+    },
+    {
+      "scenario_id": "S3_extended_singularity",
+      "scenario_title": "S3: Sınır / Tekillik Yakını Uzak Uzanma (human_wdls vs plain_dls)",
+      "controller": "pid",
+      "base_controller": "pid",
+      "vision_mode": "binocular",
+      "singularity_avoidance": true,
+      "waist_deg": 0.0,
+      "neck_baseline_mm": 64.0,
+      "reach_dist_cm": 41.7,
+      "final_error_mm_mean": 3.47,
+      "final_error_mm_sd": 1.82,
+      "overshoot_pct_mean": 4.21,
+      "overshoot_pct_sd": 0.2,
+      "final_error_mm_ci95_lo": 2.4,
+      "final_error_mm_ci95_hi": 4.63,
+      "settling_time_s_mean": 3.605,
+      "settling_time_s_sd": 0.747,
+      "settled_rate_pct": 80.0,
+      "fitts_id_e_bits": 3.52,
+      "fitts_tp_bps_mean": 0.97,
+      "fitts_tp_bps_sd": 0.23,
+      "e_init_mm_mean": 296.5,
+      "e_init_mm_sd": 6.3,
+      "t_comp_pct_mean": 93.3,
       "min_w": 0.0326,
       "peak_torque_nm": 34.7,
-      "energy_j": 53.8
+      "energy_j": 54.0
     },
     {
       "scenario_id": "S3_extended_singularity",
@@ -491,28 +578,28 @@
       "controller": "lqr",
       "base_controller": "lqr",
       "vision_mode": "binocular",
-      "singularity_avoidance": false,
+      "singularity_avoidance": true,
       "waist_deg": 0.0,
       "neck_baseline_mm": 64.0,
       "reach_dist_cm": 41.7,
-      "final_error_mm_mean": 43.9,
-      "final_error_mm_sd": 13.07,
-      "overshoot_pct_mean": 7.05,
-      "overshoot_pct_sd": 1.06,
-      "final_error_mm_ci95_lo": 35.87,
-      "final_error_mm_ci95_hi": 51.88,
+      "final_error_mm_mean": 35.04,
+      "final_error_mm_sd": 16.94,
+      "overshoot_pct_mean": 6.14,
+      "overshoot_pct_sd": 0.72,
+      "final_error_mm_ci95_lo": 24.58,
+      "final_error_mm_ci95_hi": 45.13,
       "settling_time_s_mean": null,
       "settling_time_s_sd": null,
       "settled_rate_pct": 0.0,
-      "fitts_id_e_bits": 1.79,
-      "fitts_tp_bps_mean": 0.4,
-      "fitts_tp_bps_sd": 0.08,
-      "e_init_mm_mean": 283.4,
-      "e_init_mm_sd": 9.3,
+      "fitts_id_e_bits": 2.17,
+      "fitts_tp_bps_mean": 0.48,
+      "fitts_tp_bps_sd": 0.16,
+      "e_init_mm_mean": 283.3,
+      "e_init_mm_sd": 9.2,
       "t_comp_pct_mean": 93.9,
       "min_w": 0.0326,
-      "peak_torque_nm": 41.8,
-      "energy_j": 67.3
+      "peak_torque_nm": 41.4,
+      "energy_j": 67.5
     },
     {
       "scenario_id": "S3_extended_singularity",
@@ -520,28 +607,57 @@
       "controller": "fixed",
       "base_controller": "fixed",
       "vision_mode": "binocular",
+      "singularity_avoidance": true,
+      "waist_deg": 0.0,
+      "neck_baseline_mm": 64.0,
+      "reach_dist_cm": 41.7,
+      "final_error_mm_mean": 2.4,
+      "final_error_mm_sd": 1.84,
+      "overshoot_pct_mean": 4.43,
+      "overshoot_pct_sd": 0.16,
+      "final_error_mm_ci95_lo": 1.36,
+      "final_error_mm_ci95_hi": 3.63,
+      "settling_time_s_mean": 3.535,
+      "settling_time_s_sd": 0.564,
+      "settled_rate_pct": 80.0,
+      "fitts_id_e_bits": 3.52,
+      "fitts_tp_bps_mean": 0.97,
+      "fitts_tp_bps_sd": 0.18,
+      "e_init_mm_mean": 296.5,
+      "e_init_mm_sd": 6.3,
+      "t_comp_pct_mean": 93.3,
+      "min_w": 0.0326,
+      "peak_torque_nm": 34.2,
+      "energy_j": 53.8
+    },
+    {
+      "scenario_id": "S3_extended_singularity",
+      "scenario_title": "S3: Sınır / Tekillik Yakını Uzak Uzanma (human_wdls vs plain_dls)",
+      "controller": "hdap_plain_dls",
+      "base_controller": "hdap",
+      "vision_mode": "binocular",
       "singularity_avoidance": false,
       "waist_deg": 0.0,
       "neck_baseline_mm": 64.0,
       "reach_dist_cm": 41.7,
-      "final_error_mm_mean": 2.38,
-      "final_error_mm_sd": 2.25,
-      "overshoot_pct_mean": 4.4,
-      "overshoot_pct_sd": 0.19,
-      "final_error_mm_ci95_lo": 1.26,
-      "final_error_mm_ci95_hi": 3.92,
-      "settling_time_s_mean": 3.597,
-      "settling_time_s_sd": 0.673,
-      "settled_rate_pct": 90.0,
+      "final_error_mm_mean": 1.57,
+      "final_error_mm_sd": 1.14,
+      "overshoot_pct_mean": 0.45,
+      "overshoot_pct_sd": 0.15,
+      "final_error_mm_ci95_lo": 0.91,
+      "final_error_mm_ci95_hi": 2.32,
+      "settling_time_s_mean": 1.476,
+      "settling_time_s_sd": 0.676,
+      "settled_rate_pct": 100.0,
       "fitts_id_e_bits": 3.52,
-      "fitts_tp_bps_mean": 0.99,
-      "fitts_tp_bps_sd": 0.19,
-      "e_init_mm_mean": 291.9,
-      "e_init_mm_sd": 7.2,
-      "t_comp_pct_mean": 93.0,
+      "fitts_tp_bps_mean": 2.81,
+      "fitts_tp_bps_sd": 0.98,
+      "e_init_mm_mean": 292.4,
+      "e_init_mm_sd": 3.8,
+      "t_comp_pct_mean": 80.2,
       "min_w": 0.0326,
-      "peak_torque_nm": 34.2,
-      "energy_j": 53.6
+      "peak_torque_nm": 32.9,
+      "energy_j": 49.4
     },
     {
       "scenario_id": "S4_monocular_parallax",
@@ -629,6 +745,35 @@
       "min_w": 0.0326,
       "peak_torque_nm": 31.8,
       "energy_j": 26.9
+    },
+    {
+      "scenario_id": "S4_monocular_parallax",
+      "scenario_title": "S4: Tek Göz Aktif Boyun Paralaksı vs Sabit Tek Göz (+%28 Ölçek Hatası)",
+      "controller": "smith",
+      "base_controller": "smith",
+      "vision_mode": "mono_left",
+      "singularity_avoidance": true,
+      "waist_deg": 0.0,
+      "neck_baseline_mm": 58.8,
+      "reach_dist_cm": 27.9,
+      "final_error_mm_mean": 0.9,
+      "final_error_mm_sd": 0.53,
+      "overshoot_pct_mean": 5.25,
+      "overshoot_pct_sd": 0.31,
+      "final_error_mm_ci95_lo": 0.57,
+      "final_error_mm_ci95_hi": 1.23,
+      "settling_time_s_mean": 1.432,
+      "settling_time_s_sd": 0.161,
+      "settled_rate_pct": 100.0,
+      "fitts_id_e_bits": 2.99,
+      "fitts_tp_bps_mean": 2.12,
+      "fitts_tp_bps_sd": 0.24,
+      "e_init_mm_mean": 58.0,
+      "e_init_mm_sd": 13.0,
+      "t_comp_pct_mean": 67.4,
+      "min_w": 0.0326,
+      "peak_torque_nm": 31.6,
+      "energy_j": 28.0
     },
     {
       "scenario_id": "S4_monocular_parallax",
@@ -836,6 +981,35 @@
     {
       "scenario_id": "S5_lateral_waist_sync",
       "scenario_title": "S5: Yanal Küre-Dışı Senkron Bel + Kol Uzanma ([0.42, -0.42, 0.86] m)",
+      "controller": "smith",
+      "base_controller": "smith",
+      "vision_mode": "binocular",
+      "singularity_avoidance": true,
+      "waist_deg": -58.0,
+      "neck_baseline_mm": 64.0,
+      "reach_dist_cm": 35.7,
+      "final_error_mm_mean": 6.0,
+      "final_error_mm_sd": 3.04,
+      "overshoot_pct_mean": 2.81,
+      "overshoot_pct_sd": 0.4,
+      "final_error_mm_ci95_lo": 4.17,
+      "final_error_mm_ci95_hi": 7.89,
+      "settling_time_s_mean": 3.346,
+      "settling_time_s_sd": 0.117,
+      "settled_rate_pct": 50.0,
+      "fitts_id_e_bits": 3.29,
+      "fitts_tp_bps_mean": 0.96,
+      "fitts_tp_bps_sd": 0.04,
+      "e_init_mm_mean": 217.9,
+      "e_init_mm_sd": 8.5,
+      "t_comp_pct_mean": 92.0,
+      "min_w": 0.0326,
+      "peak_torque_nm": 40.2,
+      "energy_j": 47.2
+    },
+    {
+      "scenario_id": "S5_lateral_waist_sync",
+      "scenario_title": "S5: Yanal Küre-Dışı Senkron Bel + Kol Uzanma ([0.42, -0.42, 0.86] m)",
       "controller": "pid",
       "base_controller": "pid",
       "vision_mode": "binocular",
@@ -955,31 +1129,37 @@
       "scenario_id": "S1_nominal_binocular",
       "vs": "hlsl",
       "p_raw": 0.0001,
-      "p_holm": 0.0025
+      "p_holm": 0.003
     },
     {
       "scenario_id": "S1_nominal_binocular",
       "vs": "governor",
       "p_raw": 0.0001,
-      "p_holm": 0.0025
+      "p_holm": 0.003
+    },
+    {
+      "scenario_id": "S1_nominal_binocular",
+      "vs": "smith",
+      "p_raw": 0.0001,
+      "p_holm": 0.003
     },
     {
       "scenario_id": "S1_nominal_binocular",
       "vs": "pid",
       "p_raw": 0.0001,
-      "p_holm": 0.0025
+      "p_holm": 0.003
     },
     {
       "scenario_id": "S1_nominal_binocular",
       "vs": "lqr",
       "p_raw": 0.0001,
-      "p_holm": 0.0025
+      "p_holm": 0.003
     },
     {
       "scenario_id": "S1_nominal_binocular",
       "vs": "fixed",
       "p_raw": 0.0001,
-      "p_holm": 0.0025
+      "p_holm": 0.003
     },
     {
       "scenario_id": "S2_high_latency_120ms",
@@ -991,25 +1171,31 @@
       "scenario_id": "S2_high_latency_120ms",
       "vs": "governor",
       "p_raw": 0.0001,
-      "p_holm": 0.0025
+      "p_holm": 0.003
+    },
+    {
+      "scenario_id": "S2_high_latency_120ms",
+      "vs": "smith",
+      "p_raw": 0.0001,
+      "p_holm": 0.003
     },
     {
       "scenario_id": "S2_high_latency_120ms",
       "vs": "pid",
       "p_raw": 0.0001,
-      "p_holm": 0.0025
+      "p_holm": 0.003
     },
     {
       "scenario_id": "S2_high_latency_120ms",
       "vs": "lqr",
       "p_raw": 0.0001,
-      "p_holm": 0.0025
+      "p_holm": 0.003
     },
     {
       "scenario_id": "S2_high_latency_120ms",
       "vs": "fixed",
       "p_raw": 0.0001,
-      "p_holm": 0.0025
+      "p_holm": 0.003
     },
     {
       "scenario_id": "S3_extended_singularity",
@@ -1025,21 +1211,27 @@
     },
     {
       "scenario_id": "S3_extended_singularity",
+      "vs": "smith",
+      "p_raw": 0.0057,
+      "p_holm": 0.0456
+    },
+    {
+      "scenario_id": "S3_extended_singularity",
       "vs": "pid",
-      "p_raw": 0.0017,
-      "p_holm": 0.017
+      "p_raw": 0.0009,
+      "p_holm": 0.0108
     },
     {
       "scenario_id": "S3_extended_singularity",
       "vs": "lqr",
       "p_raw": 0.0001,
-      "p_holm": 0.0025
+      "p_holm": 0.003
     },
     {
       "scenario_id": "S3_extended_singularity",
       "vs": "fixed",
-      "p_raw": 0.0012,
-      "p_holm": 0.0132
+      "p_raw": 0.0011,
+      "p_holm": 0.0121
     },
     {
       "scenario_id": "S4_monocular_parallax",
@@ -1052,6 +1244,12 @@
       "vs": "governor",
       "p_raw": 0.5282,
       "p_holm": 1.0
+    },
+    {
+      "scenario_id": "S4_monocular_parallax",
+      "vs": "smith",
+      "p_raw": 0.0001,
+      "p_holm": 0.003
     },
     {
       "scenario_id": "S4_monocular_parallax",
@@ -1063,7 +1261,7 @@
       "scenario_id": "S4_monocular_parallax",
       "vs": "lqr",
       "p_raw": 0.0001,
-      "p_holm": 0.0025
+      "p_holm": 0.003
     },
     {
       "scenario_id": "S4_monocular_parallax",
@@ -1075,31 +1273,37 @@
       "scenario_id": "S5_lateral_waist_sync",
       "vs": "hlsl",
       "p_raw": 0.0027,
-      "p_holm": 0.0243
+      "p_holm": 0.027
     },
     {
       "scenario_id": "S5_lateral_waist_sync",
       "vs": "governor",
       "p_raw": 0.0027,
-      "p_holm": 0.0243
+      "p_holm": 0.027
+    },
+    {
+      "scenario_id": "S5_lateral_waist_sync",
+      "vs": "smith",
+      "p_raw": 0.0001,
+      "p_holm": 0.003
     },
     {
       "scenario_id": "S5_lateral_waist_sync",
       "vs": "pid",
       "p_raw": 0.0001,
-      "p_holm": 0.0025
+      "p_holm": 0.003
     },
     {
       "scenario_id": "S5_lateral_waist_sync",
       "vs": "lqr",
       "p_raw": 0.0001,
-      "p_holm": 0.0025
+      "p_holm": 0.003
     },
     {
       "scenario_id": "S5_lateral_waist_sync",
       "vs": "fixed",
       "p_raw": 0.0001,
-      "p_holm": 0.0025
+      "p_holm": 0.003
     }
   ]
 }

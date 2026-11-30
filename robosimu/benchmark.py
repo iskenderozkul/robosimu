@@ -5,7 +5,7 @@ Evaluates 6 visuomotor control laws across 5 canonical reaching scenarios on
 - Terminal position error e_f (mm)
 - Target overshoot (%)
 - Settling / movement time T_s (s)
-- ISO 9241-9 / MacKenzie Fitts effective ID_e (bits) & Throughput TP (bits/s)
+- ISO 9241-411 / MacKenzie Fitts effective ID_e (bits) & Throughput TP (bits/s)
 - Ballistic initial approach error E_init (mm) & compensation share %T_comp
 - Minimum Yoshikawa manipulability w_min
 - Peak torque tau_max (Nm) & electrical energy (J)
@@ -30,7 +30,10 @@ from .stereo import StereoCameraConfig
 from .stats import bootstrap_ci, permutation_test, holm_bonferroni
 
 
-BENCHMARK_CONTROLLERS = ("hdap", "hlsl", "governor", "pid", "lqr", "fixed")
+# R1: a Smith-predictor baseline (delay-compensated, given the same measured
+# delay as the delay-aware laws) is included so that the comparison is not
+# limited to delay-unaware classical controllers.
+BENCHMARK_CONTROLLERS = ("hdap", "hlsl", "governor", "smith", "pid", "lqr", "fixed")
 
 
 @dataclass(frozen=True)
@@ -65,14 +68,14 @@ BENCHMARK_SCENARIOS: tuple[BenchmarkScenario, ...] = (
     ),
     BenchmarkScenario(
         id="S2_high_latency_120ms",
-        title="S2: Yüksek Gecikme Stresi (120 ms, 0.35 px — Lambert-W)",
+        title="S2: Yüksek Gecikme Stresi (120 ms, 0.35 px)",
         target=(0.45, 0.12, 0.88),
         delay_s=0.12,
         pixel_noise_px=0.35,
         disparity_noise_px=0.35,
         duration_s=3.5,
         vision_mode="binocular",
-        description="High-latency stress test verifying kappa <= 1/e monotone damping without retuning.",
+        description="High-latency stress test (120 ms) without retuning any gain.",
     ),
     BenchmarkScenario(
         id="S3_extended_singularity",
@@ -83,7 +86,7 @@ BENCHMARK_SCENARIOS: tuple[BenchmarkScenario, ...] = (
         disparity_noise_px=0.25,
         duration_s=4.5,
         vision_mode="binocular",
-        description="Near-boundary extended reach preserving manipulability margin w_min.",
+        description="Reach near the boundary of the static envelope (target inside the safe envelope).",
     ),
     BenchmarkScenario(
         id="S4_monocular_parallax",
@@ -335,10 +338,15 @@ def run_academic_benchmark(
 
     for sc in BENCHMARK_SCENARIOS:
         for cn in BENCHMARK_CONTROLLERS:
+            # R1 fairness fix: every controller uses the same joint-routing layer
+            # (singularity-aware WDLS) in every scenario. Previously S3 disabled
+            # it only for pid/lqr/fixed, confounding the controller comparison
+            # with the routing layer. The routing effect is now isolated by the
+            # explicit ablation row ``hdap_plain_dls`` below.
             sing_mode = True
-            if sc.id == "S3_extended_singularity" and cn in ("pid", "lqr", "fixed"):
-                sing_mode = False
             rows.append(_row(sc, cn, cn, sc.vision_mode, sing_mode, sc.waist_sync))
+        if sc.id == "S3_extended_singularity":
+            rows.append(_row(sc, "hdap", "hdap_plain_dls", sc.vision_mode, False, sc.waist_sync))
         if sc.id == "S4_monocular_parallax":
             rows.append(_row(sc, "hdap", "hdap_mono_static", "mono_static_left", True, False))
         elif sc.id == "S5_lateral_waist_sync":
@@ -392,21 +400,25 @@ def _write_benchmark_markdown(summary: dict[str, Any], path: Path) -> None:
     seeds = summary["seeds"]
     stats = summary.get("stats", [])
     lines = [
-        "# Standart Akademik Benchmark Raporu (5 Senaryo × 6 Kontrolcü + 2 Ablasyon)",
+        f"# Standart Akademik Benchmark Raporu (5 Senaryo × {len(BENCHMARK_CONTROLLERS)} Kontrolcü + 3 Ablasyon)",
+        "",
+        "> v4 stereo-looming makalesi (R4) Tablo 8 bu rapordan alınmıştır. $E_{\\text{init}}$ ve $\\%T_{\\text{comp}}$ "
+        "gerçek (simülatör) konumundan hesaplanır ve makalede kullanılmaz; $w_{\\min}$ çoğu satırda başlangıç duruşunun "
+        "değeridir (0.0326) ve kontrolcü karşılaştırması için bilgi taşımaz.",
         "",
         f"* **Model:** `{summary['model']}` (`posture={summary['posture']}`, tohumlar `seeds={seeds}`)",
         "* **Dış bağlantı:** `https://github.com/iskenderozkul/robosimu` (kod, model, bu raporun üretildiği komut)",
         f"* **Ölçütler:** Son hata $e_f$ (mm, %95 bootstrap GA, 10 000 tekrar, seed=42), Hedef aşma (%), "
         "Yerleşme süresi $T_s$ (s, tolerans $\\varepsilon=5\\text{ mm}$; yerleşmeyen koşul süre tavanında skorlanır), "
-        "ISO 9241-9 / MacKenzie Fitts $TP = ID_e / T_{\\text{eff}}$ (bit/s, $W_t = 40\\text{ mm}$, $W_e = \\max(W_t, 4.133\\sigma_e)$), "
+        "ISO 9241-411 / MacKenzie Fitts $TP = ID_e / T_{\\text{eff}}$ (bit/s, $W_t = 40\\text{ mm}$, $W_e = \\max(W_t, 4.133\\sigma_e)$), "
         "$E_{\\text{init}}$ (mm), $\\%T_{\\text{comp}}$, minimum Yoshikawa manipülabilite $w_{\\min}$ ve tepe tork $\\tau_{\\max}$ (Nm).",
         "",
-        "## Kabul Kriterleri ve İstatistiksel Protokol (Önceden Tanımlı — Pre-defined)",
+        "## Kabul Kriterleri ve İstatistiksel Protokol (kodda sabitlenmiş)",
         "",
         "1. **Örneklem:** Her hücrede $n={}$ bağımsız gürültü seed'i ($0\\ldots n-1$); aynı seed'ler tüm kontrolcülere uygulanır (eşleşik tasarım).".format(len(seeds)),
         "2. **Başarı ölçütü:** $T_s$ sonlu (5 mm banda oturma) **ve** $e_f \\le 5\\text{ mm}$; yerleşmeyenler $T_s = \\text{süre tavanı}$ skorlanır (Fitts $T_{\\text{eff}}$ ile aynı kural).",
         "3. **Güven aralıkları:** $e_f$ için yüzdelik bootstrap %95 GA (10 000 tekrar, seed=42); oranlar için Wilson GA.",
-        "4. **Karşılaştırmalar:** hdap vs diğer 5 kontrolcü, 5 senaryoda 25 eşleşik karşılaştırma; iki-yönlü log-ortalama permütasyon testi (10 000 permütasyon, seed=42); **Holm step-down** düzeltmesi ($\\alpha=0.05$).",
+        f"4. **Karşılaştırmalar:** hdap vs diğer {len(BENCHMARK_CONTROLLERS) - 1} kontrolcü, 5 senaryoda {5 * (len(BENCHMARK_CONTROLLERS) - 1)} eşleşik karşılaştırma; iki-yönlü log-ortalama permütasyon testi (10 000 permütasyon, seed=42); **Holm step-down** düzeltmesi ($\\alpha=0.05$).",
         "5. **Sabitler:** $dt=1\\text{ kHz}$ iç servo, `control_dt=10 ms`, `v_max=0.60 m/s`, `eps=4 mm`, geometri ve gürültü parametreleri `robosimu/benchmark.py`'de dondurulmuştur; değişiklik = yeni sürüm.",
         "",
         "## Doğrulanabilir Tekrar Çalıştırma (GitHub / CLI & Tarayıcı)",
@@ -415,7 +427,6 @@ def _write_benchmark_markdown(summary: dict[str, Any], path: Path) -> None:
         "git clone https://github.com/iskenderozkul/robosimu.git",
         "cd robosimu",
         "python -m robosimu.cli benchmark models/human_arm.json --out reports --seeds 10",
-        "python -m robosimu.cli workbench models/human_arm.json --out figures/human_arm_workbench.html",
         "```",
         "",
     ]
@@ -459,7 +470,7 @@ def _write_benchmark_markdown(summary: dict[str, Any], path: Path) -> None:
             "",
             "Hareket süresi $T_s$ üzerinden iki-yönlü log-ortalama permütasyon testi "
             "(10 000 permütasyon, seed=42; yerleşmeyen koşullar süre tavanında skorlanır), "
-            "**Holm step-down** düzeltmesi ($\\alpha=0.05$, 25 eşleşik karşılaştırma):",
+            f"**Holm step-down** düzeltmesi ($\\alpha=0.05$, {5 * (len(BENCHMARK_CONTROLLERS) - 1)} eşleşik karşılaştırma):",
             "",
             "| Senaryo | hdap vs | $p$ (ham) | $p$ (Holm) | Sonuç |",
             "|---|---|---|---|---|",

@@ -99,7 +99,7 @@ class TestControllers(unittest.TestCase):
         from robosimu.stereo import HumanApproachController, triphasic_weights
         long_reach = HumanApproachController(delay=0.06, fps=100.0, vmax=0.5)
         long_reach(np.array([0.45, 0.0, 0.85]))
-        self.assertAlmostEqual(long_reach.vmax if False else 0.5, 0.5)
+        self.assertAlmostEqual(long_reach.vmax, 0.5)
         # distance-adaptive cap: v_cap = vmax * clamp(sqrt(D/0.30), 0.35, 1)
         cap_long = 0.5 * min(1.0, max(0.35, (0.97 / 0.30) ** 0.5))
         self.assertAlmostEqual(cap_long, 0.5)

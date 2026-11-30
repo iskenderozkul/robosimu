@@ -100,7 +100,7 @@ Evet, ama bir noktaya kadar ([`reports/v8_framerate.md`](reports/v8_framerate.md
 |---|---|---|
 | ① **İskender Governor** (`pg`, Algısal 1/e Hız Yöneticisi) | **Bu çalışma (bizim model)** | Yalnız piksel ve zaman damgası alır; gecikmeyi ve kendi kolunu kendisi öğrenir |
 | ② Ayrıcalıklı bilgili 1/e yöneticisi (`governor`) | Referans | Literatürde bilinen 1/e gecikme sınırı k = 1/(e·δ); metrik hata, analitik Jacobian ve gerçek gecikmeyle çalışır |
-| HLSL, İnsan-HDA, Biyo-Pulse | Ek keşif modellerimiz | HLSL: İnsansı Stereo Yaklaşma Algısı. HDA: İnsansı Dinamik Yaklaşım. 1/e fikrine çan eğrisi hız zarfı ya da darbe ekler. Yalnız simülasyonda, makalede değerlendirilmez |
+| HLSL, İnsan-HDA, Biyo-Pulse | Benmerkezli stereo + gecikme yönetimli modellerimiz | HLSL: İnsansı Stereo Yaklaşma Algısı. HDA: İnsansı Dinamik Yaklaşım. Benmerkezli stereo + görünür boyut füzyonuna yumuşak başlangıç rampası, genlik ve evre ölçekli hız tavanları ekler; v0.9.0 benmerkezli görsel-motor uzanma makalesinde değerlendirilir (aşağıya bakın) |
 | PID, LQR, Sabit kazanç P | Literatür (rakip) | PID: Oransal–İntegral–Türevsel kontrolcü. LQR: Doğrusal Karesel Düzenleyici. P: görsel servonun klasik oransal yasası |
 
 ### 3B simülasyon (tarayıcıda)
@@ -111,7 +111,7 @@ Evet, ama bir noktaya kadar ([`reports/v8_framerate.md`](reports/v8_framerate.md
 | [Altı eksenli kol görüntüleyici](https://iskenderozkul.github.io/robosimu/figures/arm_viewer.html) | Makalenin ana kolu, eklem kaydırıcıları |
 | [Ayrıcalıklı bilgi kullanmayan 1/e laboratuvarı (2B)](https://iskenderozkul.github.io/robosimu/figures/v5_oracle_free_lab.html) | Gecikme terimi, öğrenilen gecikme, Broyden ve c kazancıyla canlı ablasyon |
 
-**Makale deneylerini izleyin.** Laboratuvarın 5. sekmesindeki *Makale deneylerini izle* kartı (üstteki *📊 Akademik Benchmark* düğmesi de oraya götürür) makalenin rastgele çalışma hacmi protokolünü (§8.11, Tablo 13) aynı hedefler, başlangıç duruşları ve gürültü tohumlarıyla toplu olarak oynatır. Çalışma hacmi dört bölgeye ayrılır: Z1 yakın, Z2 orta, Z3 sınır ve Z4 erişilemez. Kol rastgele bir duruştan bölgedeki rastgele bir hedefe uzanır ve her hedef dört kontrolcüyle art arda denenir. Üç set seçilebilir: iki göz ve 60 ms ile 48 animasyonlu uzanma, tek göz ve 150 ms ile 48 animasyonlu uzanma, ya da Tablo 13'ün tam protokolü olan 2304 uzanmanın animasyonsuz hızlı hesabı. Başlat, Duraklat, Durdur ve Atla düğmeleri ile hız seçeneği vardır. Sonuçlar makaledeki değerlerin yanında birikir ve CSV olarak indirilebilir.
+**Makale deneylerini izleyin.** Laboratuvarın 5. sekmesindeki *Makale deneylerini izle* kartı (üstteki *📊 Akademik Benchmark* düğmesi de oraya götürür) makalenin rastgele çalışma hacmi protokolünü (§8.11, Tablo 14) aynı hedefler, başlangıç duruşları ve gürültü tohumlarıyla toplu olarak oynatır. Çalışma hacmi dört bölgeye ayrılır: Z1 yakın, Z2 orta, Z3 sınır ve Z4 erişilemez. Kol rastgele bir duruştan bölgedeki rastgele bir hedefe uzanır ve her hedef dört kontrolcüyle art arda denenir. Üç set seçilebilir: iki göz ve 60 ms ile 48 animasyonlu uzanma, tek göz ve 150 ms ile 48 animasyonlu uzanma, ya da Tablo 13'ün tam protokolü olan 2304 uzanmanın animasyonsuz hızlı hesabı. Başlat, Duraklat, Durdur ve Atla düğmeleri ile hız seçeneği vardır. Sonuçlar makaledeki değerlerin yanında birikir ve CSV olarak indirilebilir.
 
 Aynı sayfadaki *3B örnek* paneli, İskender Governor'ın (bizim model) sabit bir uzanmasını otomatik canlandırır. İki göz ve görüş çizgileri sahnede görünür; sağdaki denklemler (δ<sub>eff</sub>, k, retinal hata, q̇, w(q)) her karede yeniden hesaplanır.
 
@@ -139,6 +139,23 @@ python scripts/make_v5_figures.py        # figures/v5/*.png, reports/v5_summary_
 python scripts/verify_margin_theory.py   # v6 teori şekli ve raporu (simülatör gerekmez)
 pytest tests/test_margin.py tests/test_no_oracle_reach.py   # kabul kapısı
 ```
+
+### Benmerkezli stereo görü ve gecikmeden türetilen hız yönetimi makalesi (`v0.9.0`): tüm tablo ve şekillerin yeniden üretimi
+
+*"Reflecting human-like visuomotor behavior in robotic reaching via egocentric stereo vision and delay-derived speed governance: sampled-data analysis and simulation benchmark"* başlıklı çalışmada; benmerkezli stereo başlık (disparite + görünür boyut füzyonu ve boyun ötelemeli tek göz kalibrasyonu), örneklenmiş veri salınımsızlık analizi (`δ_eff = δ + nT/2`), HDA kontrolcüsü ve tork/sınır ağırlıklı DLS eşlemesi değerlendirilir. Makaledeki her tablo ve şekil aşağıdaki komutlarla bire bir yeniden üretilir:
+
+```bash
+python scripts/nonoscillation_bound.py                                                # Tablo 3  (kesin örneklenmiş salınımsızlık sınırı)
+python -m robosimu.cli stereo-study models/six_axis_arm.json --out reports --seeds 10 # Tablo 5–6 -> reports/stereo_singularity.md
+python scripts/run_v4_shelf.py                                                        # Tablo 7   -> reports/v4_shelf.md
+python -m robosimu.cli benchmark models/human_arm.json --out reports --seeds 10       # Tablo 8   -> reports/academic_benchmark.md
+python scripts/retune_p_baseline.py                                                   # Tablo 9 (P*) -> reports/R2/retune_p.json
+python scripts/run_s4_vision_modes.py                                                 # Bölüm 4.4 S4 10-tohum görü kipi -> reports/R2/s4_vision_modes.json
+python scripts/run_literature_models.py --seeds 10                                    # Tablo 8 (MJF, SIMC), Tablo 10–11 -> reports/R3/
+python scripts/make_v4_figures.py                                                     # Şekil 1–5 ve grafik verileri -> figures/v4/
+```
+
+Yazılımdaki kontrolcü karşılıkları: HDA = `hdap`, HLSL = `hlsl`, basamak başlangıçlı yönetici = `governor`, minimum sarsıntılı geri besleme (Hoff–Arbib + eferans kopyası öngörücüsü) = `mjf`, SIMC P = `simc`, Smith öngörücüsü = `smith`, senaryo başına yeniden ayarlı P\* = `fixed` (`--k`). **Ardıl modele geçiş gerekçesi:** Aynı bilgiyi alan eferans kopyası öngörücülü `mjf` referansı HDA'dan daha pürüzsüz ve eksik tahmin edilen gecikmeye karşı daha dayanıklı çıkmış (`reports/R3/`); bu bulgular, gecikmeyi zaman damgalarından ölçen, servo gecikmesini öğrenen ve eferans kopyası ileri modeli kullanan ayrıcalıklı bilgisiz İskender Governor'a (`robosimu/perceptual_governor.py`) geçişi motive etmiştir. Tarayıcı laboratuvarındaki beş senaryolu kıyaslama bu protokolün basitleştirilmiş bir karşılığıdır; makaledeki tüm sayılar yukarıdaki Python komutlarından gelir.
 
 ### Dürüst sınırlar
 
@@ -227,7 +244,7 @@ At 15 fps one frame (67 ms) is longer than the servo lag (50 ms), so the lag can
 |---|---|---|
 | ① **İskender Governor** (`pg`, perceptual 1/e speed governor) | **This work (our model)** | Pixels and timestamps only; learns its delay and its arm itself |
 | ② Oracle 1/e governor (`governor`) | Reference | The 1/e delay bound known from the literature, k = 1/(e·δ), given metric error, analytic Jacobian and true delay |
-| HLSL, Human-HDA, Bio-Pulse | Exploratory models of ours | HLSL: human-like stereo looming; HDA: human-like dynamic approach; add a bell-shaped speed envelope or a pulse train to the 1/e idea; simulator only, not evaluated in the paper |
+| HLSL, Human-HDA, Bio-Pulse | Egocentric stereo + delay-governed models | HLSL: human-like stereo looming; HDA: human-like dynamic approach; combine egocentric stereo + looming fusion with smooth onset, amplitude-scaled caps, and proximal-to-distal joint limits; evaluated in the v0.9.0 egocentric visuomotor reaching manuscript (see below) |
 | PID, LQR, Fixed gain P | Literature (baselines) | PID: proportional–integral–derivative; LQR: linear quadratic regulator; P: classical proportional visual-servo law |
 
 ### Interactive 3D simulation
@@ -238,7 +255,7 @@ At 15 fps one frame (67 ms) is longer than the servo lag (50 ms), so the lag can
 | [Six-axis arm viewer](https://iskenderozkul.github.io/robosimu/figures/arm_viewer.html) | the paper's main arm with joint sliders |
 | [Oracle-free 1/e lab (2D)](https://iskenderozkul.github.io/robosimu/figures/v5_oracle_free_lab.html) | toggle the delay term, learned lag, Broyden and the gain c to see the ablation live |
 
-**Watch the paper's experiments.** The *Makale deneylerini izle* card in tab 5 of the workbench (also reached with the *📊 Akademik Benchmark* button) replays the randomised-workspace protocol of the paper (§8.11, Table 13) with the same targets, start postures and noise seeds. The workspace is split into four shells: Z1 near, Z2 middle, Z3 boundary and Z4 unreachable. The arm reaches from a random posture to a random target in a shell, and each target is tried by four controllers in a row. Three sets are available: 48 animated reaches with two eyes at 60 ms, 48 animated reaches with one eye at 150 ms, or a fast, non-animated run of the full 2304-reach Table 13 protocol. Start, pause, stop, skip and speed controls are provided; results accumulate next to the paper's values and can be exported as CSV.
+**Watch the paper's experiments.** The *Makale deneylerini izle* card in tab 5 of the workbench (also reached with the *📊 Akademik Benchmark* button) replays the randomised-workspace protocol of the paper (§8.11, Table 14) with the same targets, start postures and noise seeds. The workspace is split into four shells: Z1 near, Z2 middle, Z3 boundary and Z4 unreachable. The arm reaches from a random posture to a random target in a shell, and each target is tried by four controllers in a row. Three sets are available: 48 animated reaches with two eyes at 60 ms, 48 animated reaches with one eye at 150 ms, or a fast, non-animated run of the full 2304-reach Table 13 protocol. Start, pause, stop, skip and speed controls are provided; results accumulate next to the paper's values and can be exported as CSV.
 
 The *3D example* panel animates a fixed reach of İskender Governor (our model) with both eyes and their sight lines; the equations beside it (δ<sub>eff</sub>, k, retinal error, q̇, w(q)) are recomputed every frame.
 
@@ -279,6 +296,7 @@ Robustness, plant-shift, intermittent-gaze and encoderless runs:
 | `robosimu/simulator.py` | two-rate plant: 1 kHz joint servo, 100 Hz delayed stereo vision; encoderless drive mode |
 | `robosimu/stereo.py`, `v43.py` | pinhole stereo rig, neck, `TimestampedObservation` firewall |
 | `robosimu/controllers.py` | fixed, adaptive, Smith, Broyden, PID, LQR, governor baselines |
+| `robosimu/literature.py` | literature reference controllers (`SimcProportional`, Hoff–Arbib `MinimumJerkFeedback` + efference-copy predictor) and `ldlj` smoothness metric |
 | `robosimu/pulse_look.py` | look–pulse–brake controller for the encoderless plant |
 | `models/` | `six_axis_arm.json`, `human_arm.json` (DH, masses, per-joint motors) |
 | `scripts/` | experiment, figure and theory scripts |
@@ -304,6 +322,23 @@ python -m robosimu simulate models/human_arm.json --posture hanging_natural \
 python -m robosimu scenarios models/six_axis_arm.json --out reports --seeds 5 --reaches 6 --jobs 8
 python -m robosimu motor-compare models/six_axis_arm.json --out reports
 ```
+
+### Egocentric stereo visuomotor reaching manuscript (`v0.9.0`): full reproduction of tables and figures
+
+The manuscript *"Reflecting human-like visuomotor behavior in robotic reaching via egocentric stereo vision and delay-derived speed governance: sampled-data analysis and simulation benchmark"* evaluates an egocentric stereo head (binocular disparity + apparent-size fusion and monocular neck-translation scale calibration), sampled-data non-oscillation bounds (`δ_eff = δ + nT/2`), the HDA controller, and torque/limit-weighted DLS across six-axis industrial and human-scale arms. Every table and figure is reproduced by:
+
+```bash
+python scripts/nonoscillation_bound.py                                                # Table 3  (exact sampled non-oscillation boundary)
+python -m robosimu.cli stereo-study models/six_axis_arm.json --out reports --seeds 10 # Tables 5–6 -> reports/stereo_singularity.md
+python scripts/run_v4_shelf.py                                                        # Table 7   -> reports/v4_shelf.md
+python -m robosimu.cli benchmark models/human_arm.json --out reports --seeds 10       # Table 8   -> reports/academic_benchmark.md
+python scripts/retune_p_baseline.py                                                   # Table 9 (P*) -> reports/R2/retune_p.json
+python scripts/run_s4_vision_modes.py                                                 # Sec. 4.4 S4 10-seed vision modes -> reports/R2/s4_vision_modes.json
+python scripts/run_literature_models.py --seeds 10                                    # Table 8 (MJF, SIMC), Tables 10–11 -> reports/R3/
+python scripts/make_v4_figures.py                                                     # Figures 1–5 & chart data -> figures/v4/
+```
+
+Controller identifiers in the package: HDA = `hdap`, HLSL = `hlsl`, step-onset governor = `governor`, minimum-jerk feedback (Hoff–Arbib + efference-copy predictor) = `mjf`, SIMC P = `simc`, Smith predictor = `smith`, per-scenario retuned P\* = `fixed` (`--k`). **Why this stage motivated the oracle-free successor:** given identical inputs, the literature reference (`mjf`) achieved smoother trajectories and higher robustness to underestimated latency (`reports/R3/`), motivating the oracle-free İskender Governor (`robosimu/perceptual_governor.py`, v5–v8) which measures latency from timestamps, identifies servo lag via motor babbling, and incorporates an efference-copy forward model. The five-scenario benchmark in the browser workbench is a simplified exploration counterpart; all manuscript numbers are generated by the Python commands above.
 
 ### Limitations
 

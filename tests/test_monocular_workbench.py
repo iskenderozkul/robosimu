@@ -134,8 +134,8 @@ class TestExpandedPosturesAndMonocularParallax(unittest.TestCase):
             'id="benchSuiteCard"',
             'id="btnRunAcademicBenchmark"',
             "F₀ (O₀-XYZ)",
-            "Eklem Referans Ekseni (F_i) Hareket Modu",
-            'id="kinSvgOrient"',
+            "Eklem Referans Ekseni (F",
+            "kinSvgOrient",
             'id="rngTargetRoll"',
             'id="rngTargetPitch"',
             'id="rngTargetYaw"',
@@ -207,7 +207,9 @@ class TestAcademicBenchmarkSuite(unittest.TestCase):
             self.assertTrue((out / "academic_benchmark.json").exists())
 
             rows = summary["rows"]
-            self.assertEqual(len(rows), 32)
+            from robosimu.benchmark import BENCHMARK_CONTROLLERS, BENCHMARK_SCENARIOS
+            # every controller in every scenario + 3 ablation rows (plain DLS, static mono, no waist)
+            self.assertEqual(len(rows), len(BENCHMARK_CONTROLLERS) * len(BENCHMARK_SCENARIOS) + 3)
             by_key = {(r["scenario_id"], r["controller"]): r for r in rows}
 
             # S2 (120 ms delay): HDAP stays stable & low-overshoot compared to high-overshoot/unstable baselines

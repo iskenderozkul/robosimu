@@ -135,18 +135,3 @@ def median(values) -> float:
     v = np.asarray(values, float)
     v = v[np.isfinite(v)]
     return float(np.median(v)) if v.size else float("nan")
-
-
-def summarise_mt(movement_times, n_boot: int = 10000, seed: int = 0) -> dict:
-    """Median movement time with a bootstrap CI."""
-    mt = np.asarray(movement_times, float)
-    med = median(mt)
-    lo, hi = bootstrap_ci(mt, n_boot=n_boot, seed=seed, stat=np.median)
-    return {"median_s": med, "ci95_s": [lo, hi], "n": int(np.isfinite(mt).sum())}
-
-
-def summarise_rate(successes: int, n: int) -> dict:
-    """Rate with a Wilson CI."""
-    lo, hi = wilson_ci(successes, n)
-    return {"rate": successes / n if n else float("nan"),
-            "ci95": [lo, hi], "successes": int(successes), "n": int(n)}

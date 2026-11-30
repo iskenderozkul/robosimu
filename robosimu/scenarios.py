@@ -635,25 +635,3 @@ def _combined_report(results, path):
               ""]
     path.write_text("\n".join(lines), encoding="utf-8")
 
-
-def _fmt_cell(name, key, s, cell_keys=None):
-    parts = cell_keys[key] if cell_keys else (key,)
-    if name == "fitts":
-        return (f"D={parts[0]:.3f} m, W={parts[1]:.4f} m, {parts[2]}: "
-                f"MT={_fmt(s['mt_median_s'])} s, overshoot {_pct(s['overshoot_rate'])}, "
-                f"TP={_fmt(s.get('throughput_bps', float('nan')))} bits/s")
-    x = parts[0]
-    if isinstance(x, str):
-        pass
-    elif name in ("delay", "jitter"):
-        x = f"{1000*x:.0f} ms"
-    elif name == "framerate":
-        x = f"{x:.0f} Hz"
-    elif name == "noise":
-        x = s.get("noise_label", f"{1000*x:.1f} mm")
-    else:
-        x = f"{x:g}"
-    return (f"{x}, {parts[-1]}: MT={_fmt(s['mt_median_s'])} s "
-            f"[{_fmt(s['mt_ci95_s'][0])}, {_fmt(s['mt_ci95_s'][1])}], "
-            f"overshoot {_pct(s['overshoot_rate'])}, failures {s['failures']}, "
-            f"energy {s['energy_mean_j']:.1f} J")

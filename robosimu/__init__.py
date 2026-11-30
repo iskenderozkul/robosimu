@@ -11,7 +11,7 @@ from .controllers import (AdaptiveCartesian, BroydenCartesian, FixedCartesian,
                           SmithCartesian, make_controller)
 from .simulator import SimConfig, ReachResult, simulate_reach
 
-__version__ = "0.1.0"
+__version__ = "0.9.0"
 
 __all__ = [
     "ArmModel", "Link", "MotorSpec", "load_model", "model_from_dict", "validate_data",

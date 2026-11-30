@@ -21,10 +21,6 @@ from .simulator import SimConfig, simulate_reach
 from .stereo import StereoCameraConfig
 
 
-def _model(path):
-    return load_model(path)
-
-
 def _initial_q0(args, model):
     posture = getattr(args, "posture", None)
     if posture:
@@ -136,6 +132,13 @@ def cmd_point_motion(args):
 
 
 def cmd_html(args):
+    # The maintained browser workbench is figures/human_arm_workbench(.html|_en.html), edited by
+    # hand; robosimu/workbench_html.py is an older template.  Never overwrite the maintained files.
+    out_name = str(args.out).replace("\\", "/").rsplit("/", 1)[-1]
+    if out_name in ("human_arm_workbench.html", "human_arm_workbench_en.html") and not getattr(args, "force", False):
+        print("refusing to overwrite the maintained workbench", args.out,
+              "- the legacy template would replace it; choose another --out or pass --force")
+        return 2
     m = load_model(args.model)
     q0 = _initial_q0(args, m)
     target = _target(args, m, q0)
@@ -290,6 +293,7 @@ def main(argv=None):
     p.add_argument("--posture", help="named preset from the model JSON, e.g. hanging_natural")
     p.add_argument("--q0", help="initial joint angles in degrees, space separated")
     p.add_argument("--target", help="target (x y z metres, absolute); default p0 + 0.15 m forward")
+    p.add_argument("--force", action="store_true", help="allow overwriting the maintained workbench HTML")
     p.set_defaults(func=cmd_html)
 
     p = sub.add_parser("stereo-study",

@@ -112,15 +112,13 @@ def main():
                 names = names + ABLATIONS
             jobs += [(s, dl, n) for n in names]
     for s, dl, name in jobs:
-        if True:
-            if True:
-                for i, dx in enumerate(TEST):
-                    if (name, dl, i, s) in done:
-                        continue
-                    c, zo = factory(name, dl, J0, L0)
-                    m = metrics(run(c, dx, dl, 5.0, 1000 * s + i, zo))
-                    with open(OUT, "a") as f:
-                        f.write(json.dumps(dict(ctl=name, delay=dl, tgt=i, seed=s, **m)) + "\n")
+        for i, dx in enumerate(TEST):
+            if (name, dl, i, s) in done:
+                continue
+            c, zo = factory(name, dl, J0, L0)
+            m = metrics(run(c, dx, dl, 5.0, 1000 * s + i, zo))
+            with open(OUT, "a") as f:
+                f.write(json.dumps(dict(ctl=name, delay=dl, tgt=i, seed=s, **m)) + "\n")
     print("done in %.0f s" % (time.time() - t0))
 
 

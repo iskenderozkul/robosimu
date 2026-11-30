@@ -27,12 +27,15 @@ visual-motor law modelled on human eye-head-hand coordination:
    provides pure visual relative feedback without absolute XYZ world coordinates.
 
 4. Human-Like Asymmetric Bell-Shaped Speed Ramp (Minimum-Jerk + Delay Governor):
-   Humans do not move with a step velocity (which causes jerky starts in traditional
-   proportional/governor laws). Instead, velocity ramps up smoothly from zero, peaks
-   around 38-42% of the reach, and decelerates under the delay-derived monotone bound:
-       phi(p) = clip(((1 - p + p0) / (1 + p0))^gamma, 0.18, 1.0)
-       v_HLSL(e, p) = phi(p) * min(k_hi |e|, (kappa / delta_eff) * (eps + |e|))
-   where p = |e(t)| / |e_0| is the remaining gap fraction.
+   The onset is ramped instead of stepped; the terminal approach is bounded by the
+   delay-derived gain.  As implemented in HumanLikeStereoGovernor.__call__:
+       phi = 1                                                   if p <  p_term (0.45)
+       phi = max(phi_min, min(1, 0.5*(min(1, t/(1.1*delta_eff))
+                                      + min(1, ((1 - p + p0)/0.55)**gamma))))   otherwise
+       (phi_min = 0.28, p0 = 0.18, gamma = 0.55)
+       v_j = phi * min(k_hi |e_j|, k_j (eps + |e_j|)),  k_j = (1/e) / delta_eff_j
+   where p = |e(t)| / |e_0| is the remaining gap fraction.  Note: when the Cartesian
+   speed cap vmax is active the ramp has little or no effect on the trajectory.
 """
 from __future__ import annotations
 
@@ -120,7 +123,7 @@ class StereoObservation:
 
 
 class NeckKinematics:
-    """2-DOF (pan, tilt) camera mount parented to the trunk yaw (V4.3).
+    r"""2-DOF (pan, tilt) camera mount parented to the trunk yaw (V4.3).
 
     The rig base is carried by the trunk: with trunk yaw :math:`\phi`, pan
     :math:`p` and tilt :math:`t`, the camera origin is
@@ -426,7 +429,9 @@ class StereoCameraRig:
 
         z_disp = (f * B) / d
         z_loom = (f * float(real_diameter_m)) / max(2.0, float(app_size_px))
-        # Optimal inverse-variance fusion of stereo disparity and perspective apparent size
+        # Fixed-weight fusion of disparity and apparent-size depth.  0.72 is the
+        # inverse-variance optimum w_d = B^2/(B^2 + (sigma_d/sigma_s)^2 W^2) only for
+        # sigma_d/sigma_s ~ 0.8, W = 50 mm, B = 65 mm; it is not recomputed online.
         z_fused = 0.72 * z_disp + 0.28 * z_loom
         x = (u_c - cx) * z_fused / f
         y = (v_c - cy) * z_fused / f
@@ -454,7 +459,10 @@ class StereoCameraRig:
         p_t_cam, _ = self.triangulate_with_looming(uvd_t1, s_t, self.cfg.target_real_size_m)
         p_t_est_base = self.origin + self.cam_to_world_vec(p_t_cam)
 
-        shoulder_origin = np.array([0.0, 0.0, float(model.links[0].d)])
+        # R1 fix: include the model's base offset (e.g. left-shoulder mount
+        # base_origin = [0, +0.19, 0] m of human_arm.json).
+        shoulder_origin = (np.asarray(getattr(model, "base_origin", np.zeros(3)), float)
+                           + np.array([0.0, 0.0, float(model.links[0].d)]))
         dist_from_shoulder = float(np.linalg.norm(p_t_est_base - shoulder_origin))
         arm_len = float(sum(abs(l.a) + abs(l.d) for l in model.links[1:]))
         max_safe = 0.88 * arm_len

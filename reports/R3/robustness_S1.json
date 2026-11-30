@@ -1,0 +1,178 @@
+[
+ {
+  "condition": "nominal",
+  "controller": "hdap",
+  "final_error_mm_mean": 0.81,
+  "final_error_mm_sd": 0.26,
+  "overshoot_pct_mean": 1.33,
+  "overshoot_pct_sd": 0.13,
+  "settled_rate_pct": 100.0,
+  "settling_time_s_mean": 0.916,
+  "fitts_tp_bps_mean": 3.34
+ },
+ {
+  "condition": "nominal",
+  "controller": "governor",
+  "final_error_mm_mean": 0.78,
+  "final_error_mm_sd": 0.33,
+  "overshoot_pct_mean": 3.53,
+  "overshoot_pct_sd": 0.09,
+  "settled_rate_pct": 100.0,
+  "settling_time_s_mean": 1.246,
+  "fitts_tp_bps_mean": 2.47
+ },
+ {
+  "condition": "nominal",
+  "controller": "mjf",
+  "final_error_mm_mean": 0.56,
+  "final_error_mm_sd": 0.15,
+  "overshoot_pct_mean": 0.0,
+  "overshoot_pct_sd": 0.0,
+  "settled_rate_pct": 100.0,
+  "settling_time_s_mean": 0.82,
+  "fitts_tp_bps_mean": 3.65
+ },
+ {
+  "condition": "nominal",
+  "controller": "simc",
+  "final_error_mm_mean": 0.7,
+  "final_error_mm_sd": 0.3,
+  "overshoot_pct_mean": 5.94,
+  "overshoot_pct_sd": 0.15,
+  "settled_rate_pct": 100.0,
+  "settling_time_s_mean": 1.223,
+  "fitts_tp_bps_mean": 2.51
+ },
+ {
+  "condition": "servo_wn5",
+  "controller": "hdap",
+  "final_error_mm_mean": 2.36,
+  "final_error_mm_sd": 1.34,
+  "overshoot_pct_mean": 7.28,
+  "overshoot_pct_sd": 0.18,
+  "settled_rate_pct": 100.0,
+  "settling_time_s_mean": 2.372,
+  "fitts_tp_bps_mean": 1.34
+ },
+ {
+  "condition": "servo_wn5",
+  "controller": "governor",
+  "final_error_mm_mean": 2.1,
+  "final_error_mm_sd": 1.52,
+  "overshoot_pct_mean": 10.53,
+  "overshoot_pct_sd": 0.17,
+  "settled_rate_pct": 90.0,
+  "settling_time_s_mean": 2.07,
+  "fitts_tp_bps_mean": 1.48
+ },
+ {
+  "condition": "servo_wn5",
+  "controller": "mjf",
+  "final_error_mm_mean": 0.71,
+  "final_error_mm_sd": 0.21,
+  "overshoot_pct_mean": 0.02,
+  "overshoot_pct_sd": 0.05,
+  "settled_rate_pct": 100.0,
+  "settling_time_s_mean": 0.805,
+  "fitts_tp_bps_mean": 3.72
+ },
+ {
+  "condition": "servo_wn5",
+  "controller": "simc",
+  "final_error_mm_mean": 3.06,
+  "final_error_mm_sd": 2.57,
+  "overshoot_pct_mean": 12.97,
+  "overshoot_pct_sd": 0.27,
+  "settled_rate_pct": 90.0,
+  "settling_time_s_mean": 2.012,
+  "fitts_tp_bps_mean": 1.48
+ },
+ {
+  "condition": "delay_x0.5",
+  "controller": "hdap",
+  "final_error_mm_mean": 6.96,
+  "final_error_mm_sd": 3.36,
+  "overshoot_pct_mean": 4.86,
+  "overshoot_pct_sd": 0.29,
+  "settled_rate_pct": 20.0,
+  "settling_time_s_mean": 2.925,
+  "fitts_tp_bps_mean": 0.99
+ },
+ {
+  "condition": "delay_x0.5",
+  "controller": "governor",
+  "final_error_mm_mean": 8.05,
+  "final_error_mm_sd": 2.34,
+  "overshoot_pct_mean": 10.42,
+  "overshoot_pct_sd": 0.14,
+  "settled_rate_pct": 10.0,
+  "settling_time_s_mean": 2.99,
+  "fitts_tp_bps_mean": 0.98
+ },
+ {
+  "condition": "delay_x0.5",
+  "controller": "mjf",
+  "final_error_mm_mean": 0.46,
+  "final_error_mm_sd": 0.14,
+  "overshoot_pct_mean": 3.16,
+  "overshoot_pct_sd": 0.08,
+  "settled_rate_pct": 100.0,
+  "settling_time_s_mean": 1.105,
+  "fitts_tp_bps_mean": 2.74
+ },
+ {
+  "condition": "delay_x0.5",
+  "controller": "simc",
+  "final_error_mm_mean": 19.46,
+  "final_error_mm_sd": 13.54,
+  "overshoot_pct_mean": 11.47,
+  "overshoot_pct_sd": 0.25,
+  "settled_rate_pct": 20.0,
+  "settling_time_s_mean": 2.975,
+  "fitts_tp_bps_mean": 0.76
+ },
+ {
+  "condition": "delay_x2",
+  "controller": "hdap",
+  "final_error_mm_mean": 0.85,
+  "final_error_mm_sd": 0.29,
+  "overshoot_pct_mean": 0.0,
+  "overshoot_pct_sd": 0.0,
+  "settled_rate_pct": 100.0,
+  "settling_time_s_mean": 1.012,
+  "fitts_tp_bps_mean": 2.96
+ },
+ {
+  "condition": "delay_x2",
+  "controller": "governor",
+  "final_error_mm_mean": 0.84,
+  "final_error_mm_sd": 0.27,
+  "overshoot_pct_mean": 0.0,
+  "overshoot_pct_sd": 0.0,
+  "settled_rate_pct": 100.0,
+  "settling_time_s_mean": 0.924,
+  "fitts_tp_bps_mean": 3.24
+ },
+ {
+  "condition": "delay_x2",
+  "controller": "mjf",
+  "final_error_mm_mean": 1.4,
+  "final_error_mm_sd": 0.12,
+  "overshoot_pct_mean": 0.0,
+  "overshoot_pct_sd": 0.0,
+  "settled_rate_pct": 100.0,
+  "settling_time_s_mean": 1.303,
+  "fitts_tp_bps_mean": 2.3
+ },
+ {
+  "condition": "delay_x2",
+  "controller": "simc",
+  "final_error_mm_mean": 0.68,
+  "final_error_mm_sd": 0.4,
+  "overshoot_pct_mean": 0.02,
+  "overshoot_pct_sd": 0.04,
+  "settled_rate_pct": 100.0,
+  "settling_time_s_mean": 0.98,
+  "fitts_tp_bps_mean": 3.07
+ }
+]

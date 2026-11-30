@@ -1,0 +1,112 @@
+[
+ {
+  "scenario": "S1_nominal_binocular",
+  "controller": "mjf",
+  "final_error_mm_mean": 0.56,
+  "final_error_mm_sd": 0.15,
+  "overshoot_pct_mean": 0.0,
+  "overshoot_pct_sd": 0.0,
+  "settled_rate_pct": 100.0,
+  "settling_time_s_mean": 0.82,
+  "fitts_tp_bps_mean": 3.65
+ },
+ {
+  "scenario": "S1_nominal_binocular",
+  "controller": "simc",
+  "final_error_mm_mean": 0.7,
+  "final_error_mm_sd": 0.3,
+  "overshoot_pct_mean": 5.94,
+  "overshoot_pct_sd": 0.15,
+  "settled_rate_pct": 100.0,
+  "settling_time_s_mean": 1.223,
+  "fitts_tp_bps_mean": 2.51
+ },
+ {
+  "scenario": "S2_high_latency_120ms",
+  "controller": "mjf",
+  "final_error_mm_mean": 0.87,
+  "final_error_mm_sd": 0.14,
+  "overshoot_pct_mean": 0.0,
+  "overshoot_pct_sd": 0.0,
+  "settled_rate_pct": 100.0,
+  "settling_time_s_mean": 0.846,
+  "fitts_tp_bps_mean": 3.54
+ },
+ {
+  "scenario": "S2_high_latency_120ms",
+  "controller": "simc",
+  "final_error_mm_mean": 1.43,
+  "final_error_mm_sd": 1.1,
+  "overshoot_pct_mean": 6.02,
+  "overshoot_pct_sd": 0.16,
+  "settled_rate_pct": 100.0,
+  "settling_time_s_mean": 1.323,
+  "fitts_tp_bps_mean": 2.35
+ },
+ {
+  "scenario": "S3_extended_singularity",
+  "controller": "mjf",
+  "final_error_mm_mean": 0.66,
+  "final_error_mm_sd": 0.5,
+  "overshoot_pct_mean": 0.06,
+  "overshoot_pct_sd": 0.04,
+  "settled_rate_pct": 100.0,
+  "settling_time_s_mean": 1.203,
+  "fitts_tp_bps_mean": 2.92
+ },
+ {
+  "scenario": "S3_extended_singularity",
+  "controller": "simc",
+  "final_error_mm_mean": 1.64,
+  "final_error_mm_sd": 1.24,
+  "overshoot_pct_mean": 2.16,
+  "overshoot_pct_sd": 0.19,
+  "settled_rate_pct": 100.0,
+  "settling_time_s_mean": 2.302,
+  "fitts_tp_bps_mean": 1.82
+ },
+ {
+  "scenario": "S4_monocular_parallax",
+  "controller": "mjf",
+  "final_error_mm_mean": 1.28,
+  "final_error_mm_sd": 0.24,
+  "overshoot_pct_mean": 0.0,
+  "overshoot_pct_sd": 0.0,
+  "settled_rate_pct": 100.0,
+  "settling_time_s_mean": 1.0,
+  "fitts_tp_bps_mean": 2.99
+ },
+ {
+  "scenario": "S4_monocular_parallax",
+  "controller": "simc",
+  "final_error_mm_mean": 1.16,
+  "final_error_mm_sd": 0.5,
+  "overshoot_pct_mean": 5.38,
+  "overshoot_pct_sd": 0.3,
+  "settled_rate_pct": 100.0,
+  "settling_time_s_mean": 1.126,
+  "fitts_tp_bps_mean": 2.66
+ },
+ {
+  "scenario": "S5_lateral_waist_sync",
+  "controller": "mjf",
+  "final_error_mm_mean": 0.8,
+  "final_error_mm_sd": 0.49,
+  "overshoot_pct_mean": 0.08,
+  "overshoot_pct_sd": 0.08,
+  "settled_rate_pct": 100.0,
+  "settling_time_s_mean": 1.037,
+  "fitts_tp_bps_mean": 3.2
+ },
+ {
+  "scenario": "S5_lateral_waist_sync",
+  "controller": "simc",
+  "final_error_mm_mean": 1.29,
+  "final_error_mm_sd": 0.79,
+  "overshoot_pct_mean": 3.03,
+  "overshoot_pct_sd": 0.23,
+  "settled_rate_pct": 100.0,
+  "settling_time_s_mean": 2.734,
+  "fitts_tp_bps_mean": 1.24
+ }
+]

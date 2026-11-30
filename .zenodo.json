@@ -9,7 +9,7 @@
     }
   ],
   "keywords": ["robotics", "visual servoing", "time delay", "reaching", "uncalibrated control", "efference copy", "simulation"],
-  "version": "0.8.0",
+  "version": "0.9.0",
   "language": "eng",
   "notes": "Simulation software; no hardware validation is claimed."
 }
