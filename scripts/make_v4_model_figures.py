@@ -72,6 +72,12 @@ TXT = {
         "tgt_st": "target\n$s_t$ = {st:.0f} px",
         "s5_a": "(a) start", "s5_b": "(b) mid-reach", "s5_c": "(c) settled ($T_s$)",
         "hand_path": "hand path", "cam_fov": "camera field\nof view",
+        "f6_a": "(a) Two-phase launch & tension (E6, hanging)",
+        "f6_b": "(b) Distance to target (log scale)",
+        "f6_c": "(c) Six-axis settling time (30–200 ms)",
+        "pvg_lbl": "PV-Governor (Proposed)", "pg_lbl": "Visual-Only (Ablation)",
+        "hda_lbl": "HDA (Variant)", "gov_lbl": "Oracle 1/e (Variant)",
+        "psi_lbl": r"$\|\psi(t)\|_\infty$ (tension)", "tfov_lbl": r"$T_{\mathrm{FOV}}$ = %.2f s",
     },
     "tr": {
         "L_eye": "Sol göz", "R_eye": "Sağ göz", "target": "hedef", "hand": "el",
@@ -93,6 +99,12 @@ TXT = {
         "tgt_st": "hedef\n$s_t$ = {st:.0f} px",
         "s5_a": "(a) başlangıç", "s5_b": "(b) orta uzanma", "s5_c": "(c) yerleşme ($T_s$)",
         "hand_path": "el yolu", "cam_fov": "kamera görüş\nalanı",
+        "f6_a": "(a) İki fazlı kalkış ve gerilim (E6, sarkık)",
+        "f6_b": "(b) Hedefe kalan uzaklık (log)",
+        "f6_c": "(c) Altı eksenli kol yerleşme süresi (30–200 ms)",
+        "pvg_lbl": "PV-Governor (Önerilen)", "pg_lbl": "Görsel-Tekil (Ablasyon)",
+        "hda_lbl": "HDA (Varyant)", "gov_lbl": "Oracle 1/e (Varyant)",
+        "psi_lbl": r"$\|\psi(t)\|_\infty$ (gerilim)", "tfov_lbl": r"$T_{\mathrm{FOV}}$ = %.2f s",
     },
 }
 
@@ -434,21 +446,123 @@ def export_chart_data(out_dir: Path, rig, st, tgt, t_s1, P_s1, Ts_s1):
             "dist_mm": [round(float(x), 4) for x in e_mm[sl]],
         }
 
-    payload = {"fig2": fig2_data, "fig3": {"overshoot": fig3_a, "onset_acc": fig3_b, "manip_x1e3": fig3_c}, "fig4": fig4_data}
+    # Fig 6: E6 two-phase proprioceptive-visual trace + six-axis speedup
+    e6_path = ROOT / "reports" / "E6" / "e6_proprioceptive_benchmark.json"
+    fig6_data = None
+    if e6_path.exists():
+        e6 = json.loads(e6_path.read_text(encoding="utf-8"))
+        tr_h = e6["trace_hanging"]
+        sl6 = slice(None, None, 5)  # 50 ms step -> 60 points over 3.0 s
+        by_6b = {(round(r["delay_s"], 3), r["controller"]): r for r in e6["e6b"]}
+        delays_s = [0.03, 0.06, 0.10, 0.15, 0.20]
+        fig6_data = {
+            "trace": {
+                "t": [round(float(x), 3) for x in tr_h["t"][sl6]],
+                "speed_pvg": [round(float(x), 4) for x in tr_h["speed_pvg"][sl6]],
+                "speed_pg": [round(float(x), 4) for x in tr_h["speed_pg"][sl6]],
+                "speed_hda": [round(float(x), 4) for x in tr_h["speed_hda"][sl6]],
+                "err_mm_pvg": [round(max(float(x), 0.501), 4) for x in tr_h["err_mm_pvg"][sl6]],
+                "err_mm_pg": [round(max(float(x), 0.501), 4) for x in tr_h["err_mm_pg"][sl6]],
+                "err_mm_hda": [round(max(float(x), 0.501), 4) for x in tr_h["err_mm_hda"][sl6]],
+                "psi_inf_pvg": [round(float(x), 4) for x in tr_h["psi_inf_pvg"][sl6]],
+                "time_to_fov_s": round(float(tr_h["time_to_fov_s"]), 3),
+                "ts_pvg": round(float(tr_h["settling_time_pvg_s"]), 3),
+            },
+            "e6b": {
+                "delays_ms": [int(round(dl * 1000)) for dl in delays_s],
+                "ts_pvg": [[round(by_6b[(dl, "pvg")]["settling_time_s_mean"], 4), round(by_6b[(dl, "pvg")]["settling_time_s_sd"], 4)] for dl in delays_s],
+                "ts_pg": [[round(by_6b[(dl, "pg")]["settling_time_s_mean"], 4), round(by_6b[(dl, "pg")]["settling_time_s_sd"], 4)] for dl in delays_s],
+                "ts_gov": [[round(by_6b[(dl, "governor")]["settling_time_s_mean"], 4), round(by_6b[(dl, "governor")]["settling_time_s_sd"], 4)] for dl in delays_s],
+                "ts_fixed": [[round(by_6b[(dl, "fixed_tuned")]["settling_time_s_mean"], 4), round(by_6b[(dl, "fixed_tuned")]["settling_time_s_sd"], 4)] for dl in delays_s],
+            },
+        }
+
+    payload = {"fig2": fig2_data, "fig3": {"overshoot": fig3_a, "onset_acc": fig3_b, "manip_x1e3": fig3_c}, "fig4": fig4_data, "fig6": fig6_data}
     (out_dir / "chart_data_v4.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
+
+
+def figure6(path: Path, e6_json_path: Path, lang: str = "en") -> None:
+    if not e6_json_path.exists():
+        return
+    L = TXT[lang]
+    e6 = json.loads(e6_json_path.read_text(encoding="utf-8"))
+    tr_h = e6["trace_hanging"]
+    t = np.asarray(tr_h["t"], float)
+    by_6b = {(round(r["delay_s"], 3), r["controller"]): r for r in e6["e6b"]}
+    delays = [0.03, 0.06, 0.10, 0.15, 0.20]
+
+    fig, axs = plt.subplots(1, 3, figsize=(7.4, 2.75))
+    # (a) Hand speed + psi_inf
+    ax = axs[0]
+    ax.plot(t, tr_h["speed_pvg"], color="#c2410c", lw=1.8, label=L["pvg_lbl"])
+    ax.plot(t, tr_h["speed_pg"], color="#7c3aed", lw=1.4, ls="--", label=L["pg_lbl"])
+    ax.plot(t, tr_h["speed_hda"], color="#257de0", lw=1.3, ls="-.", label=L["hda_lbl"])
+    ax.axvline(tr_h["time_to_fov_s"], color="#0f766e", lw=1.0, ls=":")
+    ax.text(tr_h["time_to_fov_s"] + 0.06, 0.14, (L["tfov_lbl"] % tr_h["time_to_fov_s"]).replace(".", "," if lang == "tr" else "."),
+            fontsize=7.0, color="#0f766e", bbox=dict(fc="white", ec="none", alpha=0.82, pad=0.8))
+    ax2 = ax.twinx()
+    ax2.plot(t, tr_h["psi_inf_pvg"], color="#0f766e", lw=1.0, alpha=0.80, label=L["psi_lbl"])
+    ax2.set_ylim(0, 1.15); ax2.tick_params(labelsize=6.8, colors="#0f766e")
+    ax2.set_ylabel(L["psi_lbl"], fontsize=6.9, color="#0f766e")
+    ax2.spines["top"].set_visible(False)
+    ax.set_xlim(0, 3.0); ax.set_ylim(0, 1.48)
+    ax.set_xlabel("zaman (s)" if lang == "tr" else "time (s)", fontsize=7.6)
+    ax.set_ylabel("el hızı (m/s)" if lang == "tr" else "hand speed (m/s)", fontsize=7.6)
+    ax.set_title(L["f6_a"], loc="left", fontsize=8.0, fontweight="bold")
+    ax.legend(loc="upper right", fontsize=6.2)
+    ax.tick_params(labelsize=7.0)
+
+    # (b) Distance to target (log)
+    ax = axs[1]
+    ax.plot(t, np.maximum(tr_h["err_mm_pvg"], 0.5), color="#c2410c", lw=1.8, label=L["pvg_lbl"])
+    ax.plot(t, np.maximum(tr_h["err_mm_pg"], 0.5), color="#7c3aed", lw=1.4, ls="--", label=L["pg_lbl"])
+    ax.plot(t, np.maximum(tr_h["err_mm_hda"], 0.5), color="#257de0", lw=1.3, ls="-.", label=L["hda_lbl"])
+    ax.axhline(5.0, color="#666666", lw=0.8, ls="--")
+    ax.text(0.10, 5.7, "5 mm", fontsize=6.8, color="#555555")
+    ax.set_yscale("log"); ax.set_ylim(0.4, 1200); ax.set_xlim(0, 3.0)
+    ax.set_xlabel("zaman (s)" if lang == "tr" else "time (s)", fontsize=7.6)
+    ax.set_ylabel("kalan mesafe (mm)" if lang == "tr" else "remaining gap (mm)", fontsize=7.6)
+    ax.set_title(L["f6_b"], loc="left", fontsize=8.0, fontweight="bold")
+    ax.tick_params(labelsize=7.0)
+
+    # (c) Six-axis Ts across 30-200 ms
+    ax = axs[2]
+    x = np.arange(len(delays)); w = 0.26
+    for j, (ck, lbl, col) in enumerate([
+        ("pvg", L["pvg_lbl"], "#c2410c"),
+        ("pg", L["pg_lbl"], "#7c3aed"),
+        ("governor", L["gov_lbl"], "#257de0"),
+    ]):
+        vals = [by_6b[(dl, ck)]["settling_time_s_mean"] for dl in delays]
+        ax.bar(x + (j - 1) * w, vals, width=w * 0.92, color=col, label=lbl, edgecolor="white", lw=0.4)
+    ax.set_xticks(x); ax.set_xticklabels([str(int(dl * 1000)) for dl in delays], fontsize=7.0)
+    ax.set_ylim(0, 4.45)
+    ax.set_xlabel("gecikme (ms)" if lang == "tr" else "delay (ms)", fontsize=7.6)
+    ax.set_ylabel("yerleşme süresi $T_s$ (s)" if lang == "tr" else "settling time $T_s$ (s)", fontsize=7.6)
+    ax.set_title(L["f6_c"], loc="left", fontsize=8.0, fontweight="bold")
+    ax.legend(loc="upper right", fontsize=6.2)
+    ax.tick_params(labelsize=7.0)
+
+    fig.tight_layout(w_pad=0.9)
+    fig.savefig(path)
+    plt.close(fig)
 
 
 if __name__ == "__main__":
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "figures" / "v4"
     out.mkdir(parents=True, exist_ok=True)
     m, rig, st, tgt, t, P, Q, E, Ts = simulate_s1()
+    e6_json = ROOT / "reports" / "E6" / "e6_proprioceptive_benchmark.json"
     for lg in ("en", "tr"):
         figure1(out / f"fig1_body_geometry_{lg}.png", m, rig, tgt, t, P, Q, E, lang=lg)
         figure2_top(out / f"fig2_stereo_top_{lg}.png", rig, st, tgt, t, P, E, lang=lg)
         figure5(out / f"fig5_shelf_snapshots_{lg}.png", rig, lang=lg)
+        figure6(out / f"fig6_pv_governor_{lg}.png", e6_json, lang=lg)
     # Also keep default English PNG names for Markdown readers
     import shutil
     shutil.copyfile(out / "fig1_body_geometry_en.png", out / "fig1_body_geometry.png")
     shutil.copyfile(out / "fig5_shelf_snapshots_en.png", out / "fig5_shelf_snapshots.png")
+    if (out / "fig6_pv_governor_en.png").exists():
+        shutil.copyfile(out / "fig6_pv_governor_en.png", out / "fig6_pv_governor.png")
     export_chart_data(out, rig, st, tgt, t, P, Ts)
-    print("Generated EN+TR schematics and chart_data_v4.json successfully.")
+    print("Generated EN+TR schematics, fig6, and chart_data_v4.json successfully.")

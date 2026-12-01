@@ -1,6 +1,6 @@
 {
-  "title": "robosimu: oracle-free visual reaching with the İskender Governor (perceptual 1/e speed governor)",
-  "description": "Rigid-body simulator for six-axis and human-like arms with per-joint motor and drive models, an oracle-free visual reaching controller (pixels and timestamps only), its benchmark and ablations, the exact-boundary theory of the 1/e speed law, and an interactive browser-based 3D workbench.",
+  "title": "robosimu: two-phase proprioceptive-visual 1/e robotic reaching benchmark and rigid-body simulator",
+  "description": "Rigid-body simulator for six-axis industrial and human-scale arms with per-joint motor and drive models, implementing the two-phase Proprioceptive-Visual 1/e Speed Governor (PV-Governor), visual-only and metric ablation variants, literature baselines, sampled-data non-oscillation analysis, and interactive browser-based 3D workbenches.",
   "upload_type": "software",
   "license": "MIT",
   "creators": [
@@ -8,8 +8,8 @@
       "name": "Ozkul, Iskender"
     }
   ],
-  "keywords": ["robotics", "visual servoing", "time delay", "reaching", "uncalibrated control", "efference copy", "simulation"],
-  "version": "0.9.0",
+  "keywords": ["robotics", "visual servoing", "proprioception", "time delay", "reaching", "uncalibrated control", "efference copy", "simulation"],
+  "version": "1.0.0",
   "language": "eng",
   "notes": "Simulation software; no hardware validation is claimed."
 }

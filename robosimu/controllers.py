@@ -33,7 +33,7 @@ class FixedCartesian:
 
 
 class GovernorCartesian:
-    """Delay-derived per-axis speed limit (the Iskender governor).
+    """Delay-derived per-axis speed limit (step-onset 1/e governor).
 
     v_j = min(k_hi |ef_j|, k_j (eps + |ef_j|)),
     k_j = kappa / delta_eff_j,  delta_eff_j = delta + n_j T / 2,

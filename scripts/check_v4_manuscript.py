@@ -52,10 +52,15 @@ def main(md_path):
     # Table 8
     rows = {(r["scenario_id"][:2], r["controller"]): r for r in json.load(open(R / "academic_benchmark.json"))["rows"]}
     lit = {(r["scenario"][:2], r["controller"]): r for r in json.load(open(R / "R3" / "literature_models.json"))}
-    name = {"HDA": "hdap", "HLSL": "hlsl", "Governor (step onset)": "governor", "Smith predictor": "smith", "PID": "pid",
-            "LQR": "lqr", "Fixed gain ($k$ = 10)": "fixed", "HDA, uniform DLS": "hdap_plain_dls", "HLSL = governor": "hlsl",
-            "HDA, neck translation": "hdap", "HDA, static head (abl.)": "hdap_mono_static", "HDA, trunk rotation": "hdap",
-            "HDA, no trunk rotation (abl.)": "hdap_no_waist", "MJF (literature)": "mjf", "SIMC P (literature)": "simc"}
+    # Accept both legacy and 3-group taxonomy labels in Tables 5-11
+    name = {"HDA": "hdap", "HDA (var.)": "hdap", "HLSL": "hlsl", "HLSL (var.)": "hlsl",
+            "Governor (step onset)": "governor", "Oracle 1/e governor (var.)": "governor",
+            "Smith predictor": "smith", "PID": "pid", "LQR": "lqr", "Fixed gain ($k$ = 10)": "fixed",
+            "HDA, uniform DLS": "hdap_plain_dls", "HLSL = governor": "hlsl", "HLSL = oracle 1/e": "hlsl",
+            "HDA, neck translation": "hdap", "HDA, static head (abl.)": "hdap_mono_static",
+            "HDA, trunk rotation": "hdap", "HDA, no trunk rotation (abl.)": "hdap_no_waist",
+            "MJF (literature)": "mjf", "SIMC P (literature)": "simc",
+            "MJF (baseline)": "mjf", "SIMC P (baseline)": "simc"}
     sc = None
     for c in table(md, 8):
         sc = c[0] or sc
@@ -127,6 +132,52 @@ def main(md_path):
             got = f"{s4v[k]['ef_mean_mm']:.2f} ± {s4v[k]['ef_sd_pop_mm']:.2f}"
             if got != expected or expected not in md:
                 bad.append(f"S4 vision mode {k}: report {got} vs expected {expected}")
+    # Table 12 & Table 13 (E6 PV-Governor benchmark)
+    e6_path = R / "E6" / "e6_proprioceptive_benchmark.json"
+    if e6_path.exists() and "Table: Table 12." in md:
+        e6 = json.loads(e6_path.read_text(encoding="utf-8"))
+        e6a = {(r["posture"], round(r["delay_s"], 3), r["controller"]): r for r in e6["e6a"]}
+        cn12 = {
+            "PV-Governor (proposed)": "pvg",
+            "Visual-only 1/e (abl.)": "pg",
+            "No gaze bias (abl.)": "pvg_no_gaze",
+            "No efference copy (abl.)": "pvg_no_ec",
+            "Degraded 3-bit deadzone (abl.)": "pvg_coarse3bit",
+        }
+        cur_p, cur_d = None, None
+        for c in table(md, 12):
+            if c[0]:
+                cur_p = c[0].strip().strip("`")
+            if c[1]:
+                cur_d = round(num(c[1]) / 1000.0, 3)
+            r = e6a[(cur_p, cur_d, cn12[c[2]])]
+            close(num(c[3].split("/")[0]), r["fov_acquired"], 0, f"T12 {cur_p} {cur_d} {c[2]} fov")
+            if c[4] != "—":
+                close(num(c[4]), round(r["time_to_fov_s_mean"], 2), 0.01, f"T12 {cur_p} {cur_d} {c[2]} T_fov")
+            close(num(c[5].split("/")[0]), r["settled"], 0, f"T12 {cur_p} {cur_d} {c[2]} settled")
+            close(num(c[6]), round(r["settling_time_s_mean"], 2), 0.01, f"T12 {cur_p} {cur_d} {c[2]} Ts")
+            close(num(c[7]), round(r["overshoot_pct_mean"], 2), 0.01, f"T12 {cur_p} {cur_d} {c[2]} OS")
+            close(num(c[8]), round(r["final_error_mm_mean"], 2), 0.02, f"T12 {cur_p} {cur_d} {c[2]} ef")
+    if e6_path.exists() and "Table: Table 13." in md:
+        e6 = json.loads(e6_path.read_text(encoding="utf-8"))
+        e6b = {(round(r["delay_s"], 3), r["controller"]): r for r in e6["e6b"]}
+        cn13 = {
+            "PV-Governor (proposed)": "pvg",
+            "Visual-only 1/e (abl.)": "pg",
+            "Oracle 1/e (var.)": "governor",
+            "PID @30 ms (base.)": "pid30",
+            "Retuned P* k=1.5 (base.)": "fixed_tuned",
+        }
+        cur_d = None
+        for c in table(md, 13):
+            if c[0]:
+                cur_d = round(num(c[0]) / 1000.0, 3)
+            r = e6b[(cur_d, cn13[c[1]])]
+            close(num(c[2].split("/")[0]), r["settled"], 0, f"T13 {cur_d} {c[1]} settled")
+            close(num(c[3]), round(r["settling_time_s_mean"], 2), 0.01, f"T13 {cur_d} {c[1]} Ts")
+            close(num(c[4]), round(r["overshoot_pct_max"], 2), 0.01, f"T13 {cur_d} {c[1]} maxOS")
+            close(num(c[5]), round(r["final_error_mm_mean"], 2), 0.02, f"T13 {cur_d} {c[1]} ef")
+
     print("checked; mismatches:", len(bad))
     for b in bad:
         print("  ", b)

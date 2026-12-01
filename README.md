@@ -1,20 +1,16 @@
-# robosimu — Ayrıcalıklı bilgi kullanmadan görsel uzanma · Oracle-free visual reaching
+# robosimu — Two-Phase Proprioceptive–Visual Reaching Benchmark (`v1.0.0`)
 
 [![tests](https://github.com/iskenderozkul/robosimu/actions/workflows/tests.yml/badge.svg)](https://github.com/iskenderozkul/robosimu/actions/workflows/tests.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![3D demo](https://img.shields.io/badge/3B%20sim%C3%BClasyon-taray%C4%B1c%C4%B1da%20a%C3%A7-8c3b1f)](https://iskenderozkul.github.io/robosimu/figures/human_arm_workbench.html)
+[![3D demo](https://img.shields.io/badge/3D%20simulation-open%20in%20browser-8c3b1f)](https://iskenderozkul.github.io/robosimu/figures/human_arm_workbench_en.html)
 
-> ### ▶ 3B robot simülasyonunu tarayıcıda açın · Open the 3D robot simulation in your browser
-> **Türkçe:** https://iskenderozkul.github.io/robosimu/figures/human_arm_workbench.html
+> ### Interactive 3D Visuomotor Workbenches (No Installation)
 > **English:** https://iskenderozkul.github.io/robosimu/figures/human_arm_workbench_en.html
+> **Türkçe:** https://iskenderozkul.github.io/robosimu/figures/human_arm_workbench.html
 >
-> Kurulum gerekmez. Tüm demolar: **https://iskenderozkul.github.io/robosimu/**
-> Yedek bağlantı (GitHub Pages kapalıysa) · mirror: [raw.githack](https://raw.githack.com/iskenderozkul/robosimu/main/figures/human_arm_workbench.html)
+> All interactive demos: **https://iskenderozkul.github.io/robosimu/** · Mirror: [raw.githack](https://raw.githack.com/iskenderozkul/robosimu/main/figures/human_arm_workbench_en.html)
 
-[![3B laboratuvar ekran görüntüsü · 3D workbench screenshot](figures/workbench_screenshot.png)](https://iskenderozkul.github.io/robosimu/figures/human_arm_workbench.html)
-
-*Tarayıcıdaki 3B laboratuvar: sol göz · sağ göz · 3B sahne, altta üstten ve yandan görünüş ve ayar sekmeleri. Görsele tıklayınca canlı simülasyon açılır.*
-*The browser 3D workbench: left eye · right eye · 3D scene, with top and side views and the settings tabs below. Click the image to open the live simulation.*
+[![3D workbench screenshot](figures/workbench_screenshot.png)](https://iskenderozkul.github.io/robosimu/figures/human_arm_workbench_en.html)
 
 **Dil / Language:** [Türkçe](#türkçe) · [English](#english)
 
@@ -22,332 +18,159 @@
 
 ## Türkçe
 
-### Bu proje ne yapıyor?
+### Kapsam ve Mimari Genel Bakış
 
-Bir insan bardağa uzanırken eklem açılarını enkoderden okumaz, bardağa olan
-mesafeyi santimetreyle hesaplamaz, kendi görme gecikmesini bir sayı olarak
-bilmez. Görür, hareket eder, tekrar bakar, düzeltir.
+`robosimu`, altı eksenli endüstriyel ve anatomik kısıtlı insansı manipülatörler için katı cisim dinamiği, motor-sürücü modelleri, benmerkezli stereo görü, örneklenmiş veri $1/e$ hız yönetimi analizi ve açık kaynaklı kıyaslama paketini içerir.
 
-Bu depo, aynı koşullarda çalışan bir robot kontrolcüsünü ve onu adil biçimde
-sınayan bir simülatörü içerir. **İskender Governor** (bizim model; Algısal 1/e
-Hız Yöneticisi, kodda `PerceptualGovernor`, `pg`) yalnızca iki kameradaki el ve hedefin **piksel koordinatlarını**
-ve **zaman damgalarını** alır. Eklem açısını, analitik Jacobian'ı, metrik
-mesafeyi ve gerçek gecikmeyi **hiç görmez**. Bu bir testle tip düzeyinde
-denetlenir. Kendi görüntü Jacobian'ını ve servo gecikmesini 2,6 saniyelik bir
-öz-tanılama hareketiyle (İng. *motor babbling*) öğrenir ve şu kazancı uygular:
+Bu sürümle (`v1.0.0`) birlikte sistem üç net akademik grupta yapılandırılmıştır:
 
-```
-k = (1/e) / δ_eff ,    δ_eff = δ_obs + L + (n−1)T/2 + T/2
-```
+1. **Önerilen Model (Proposed): `PV-Governor`** ([`robosimu/proprioceptive_governor.py`](robosimu/proprioceptive_governor.py), kod anahtarı `pvg`)
+   - **Faz 1 (Özduyumsal Balistik Kalkış):** El kameraların görüş alanı (FOV) dışında iken (ör. gövde yanında sarkık `hanging_natural` veya baş üstü `reach_high`), eklem açıklık sınırlarına yakın doğrusal olmayan biçimde artan **kaba, 4-bit nicelenmiş eklem-sınırı gerilimi** $\psi(q) \in [-1, 1]^5$ ([`robosimu/proprioception.py`](robosimu/proprioception.py)) ve gelişimsel olarak öğrenilen bakış-eklem önyargısı $B_{\mathrm{gaze}}$ ile kolu doğrudan görüş konisine taşır. Eklem açısı (rad/derece), analitik Jacobian, metrik dünya koordinatı veya gerçek gecikme bilgisi kontrolcüye **verilmez**.
+   - **Faz 2 (Görsel $1/e$ Kapanış + Eferans Kopyası Telafisi):** El kadraja girdiğinde $100\ \mathrm{ms}$'lik yumuşak kosinüs geçişiyle $\alpha(t)$, postüre göre RBF ile enterpole edilen öğrenilmiş görüntü Jacobian'ı $\hat J(\psi)$ ve paket zaman damgalarından ölçülen artık gecikme üzerine kurulu hız yasasına geçer:
+     ```
+     k = (1/e) / δ_eff ,    δ_eff = (1 − γ_ec) δ_obs + L + (n − 1)T/2 + h/2   (γ_ec = 0.55)
+     ```
+2. **Varyantlar ve Ablasyonlar (Variants and Ablations):**
+   - **Görsel-Tekil 1/e Yöneticisi (`pg`):** Özduyum olmadan yalnız piksel ve zaman damgası kullanan algısal ablasyon ([`robosimu/perceptual_governor.py`](robosimu/perceptual_governor.py)).
+   - **PV-Governor Bileşen ve Sensör Ablasyonları:** Bakış önyargısız (`pvg_no_gaze`), eferans-kopya telafisiz (`pvg_no_ec`), ve 3-bit gürültülü saf ölü-bölge sensörlü (`pvg_coarse3bit`).
+   - **HDA (`hdap`) & HLSL (`hlsl`):** Metrik stereo-looming geri çatım, yumuşak kalkış rampası ($\phi$), genlik ölçekli hız tavanı ve proksimal-distal eklem hızı kısıtları içeren metrik varyantlar.
+   - **Oracle 1/e Yöneticisi (`governor`):** Tam-durum bilgisi (metrik hata, analitik Jacobian, gerçek gecikme) ile $k = 1/(e\,\delta_{\mathrm{eff}})$ yasasını uygulayan üst metrik referans varyantı.
+   - **Mekanizma Ablasyonları:** Düzgün DLS, sabit monoküler kafa, bel dönüşsüz uzanma.
+3. **Mevcut Yöntemler (Baselines):**
+   - **PID**, **LQR**, **Sabit Kazanç P (`fixed`)**, **Smith Öngörücüsü (`smith`)**, senaryo başına yeniden ayarlı **P\***, **SIMC P (`simc`)** ve eferans-kopya öngörücülü **Hoff–Arbib Minimum-Jerk Feedback (`mjf`)**.
 
-`δ_obs` zaman damgalarından ölçülen gecikme, `L` öğrenilen servo gecikmesi,
-`(n−1)T/2` n karelik algısal ortalamanın grup gecikmesi, `T/2` örnekleme
-tutmasıdır.
+### Kuramsal Temel: Örneklenmiş Döngü $1/e$ Sınırı
 
-### Neden 1/e? (v6 teorisi)
+Gecikmeli integratörde $k\,\delta \le 1/e$ klasik salınımsızlık sınırıdır. [`robosimu/margin.py`](robosimu/margin.py) ve [`scripts/nonoscillation_bound.py`](scripts/nonoscillation_bound.py) tarafından doğrulanan örneklenmiş veri analizine göre sıfır-derece tutma (ZOH) $T/2$ katkısı zorunludur: $\delta/T \le 18$ ve $1 \le n \le \delta/T$ için $\delta_{\mathrm{eff}} = \delta + nT/2$ kesin salınımsızlık sınırıyla **%1,8 içinde** örtüşürken, ZOH'u ihmal eden $\delta + (n-1)T/2$ ifadesi sınırı **%3–24 aşar**.
 
-Gecikmeli bir integratörde `k·δ ≤ 1/e`, aşmasız (monoton) yaklaşımın klasik
-sınırıdır. v6'da bunu örneklenmiş döngü için **kesin olarak** hesapladık
-([`robosimu/margin.py`](robosimu/margin.py),
-[`reports/v6_margin_theory.md`](reports/v6_margin_theory.md)):
+### Deney E6 Temel Bulguları (`reports/E6/e6_proprioceptive_benchmark.md`)
 
-* n = 1 için kesin sınır `g* = dᵈ/(d+1)ᵈ⁺¹`'dir ve `k*(dT + T/2) → 1/e`.
-* 8 karelik ortalamayla, kesin sınır ile yasanın kazancı 30–200 ms aralığında
-  **%1,2 içinde** örtüşür (`k*·δ_eff = 0,364–0,369`). Yani `δ_eff` keyfi değildir:
-  yasayı kesin sınırın **üzerine** yerleştirir.
-* Öğrenilen Jacobian hatalıysa her mod, `M = J·Ĵ⁺` matrisinin bir özdeğeri λ
-  ile ölçeklenir. **λ > 1 aşma**, **λ < 1 yavaş eksen** demektir. Bu tek
-  mekanizma, gecikme terimi kaldırıldığında gözlenen aşmayı öngörür
-  (60 ms: tahmin %12,2, gözlenen %11,6; 150 ms: %46,7 ve %41,9).
+1. **Görüş Alanı Dışı Otonom Kazanım (E6a — İnsansı Kol, `enforce_fov=True`, 10 tohum):**
+   - `PV-Governor (Önerilen)`, `hanging_natural` (60/120 ms), `reach_high` (60 ms), `side_guard` (60/120 ms) ve `shelf_pre_reach` (60 ms) duruşlarının tamamında **10/10 FOV kazanımı** ($T_{\mathrm{FOV}} = 0{,}32\text{–}1{,}55\ \mathrm{s}$) ve **10/10 yerleşme** (%0,01–0,07 aşma; $e_f = 0{,}41\text{–}0{,}76\ \mathrm{mm}$) sağlar.
+   - `Görsel-Tekil 1/e Yöneticisi (Ablasyon)` özduyum olmadan her görüş alanı dışı duruşta **0/10** ile kilitlenir ($e_f = 340\text{–}761\ \mathrm{mm}$).
+2. **Enkodersiz Hız ve Gecikme Dayanıklılığı (E6b — 6 Eksenli Kol, 30–200 ms, her gecikmede 24 uzanma):**
 
-![v6 teori](figures/v6/fig_v6_margin.png)
+| Gecikme | PV-Governor (Önerilen) | Görsel-Tekil 1/e (`pg`, Ablasyon) | Oracle 1/e (Varyant) | PID @30 ms (Baseline) |
+|---|---:|---:|---:|---:|
+| 30 ms  | **24/24**, $T_s = 0{,}93\ \mathrm{s}$, maks. aşma %7,82 | 24/24, $1{,}26\ \mathrm{s}$, %3,44 | 22/24, $3{,}65\ \mathrm{s}$, %18,61 | 22/24, $4{,}04\ \mathrm{s}$, %34,26 |
+| 60 ms  | **24/24**, $T_s = 0{,}79\ \mathrm{s}$, maks. aşma %7,36 | 24/24, $1{,}55\ \mathrm{s}$, %2,63 | 24/24, $1{,}08\ \mathrm{s}$, %9,88 | 18/24, $4{,}70\ \mathrm{s}$, %60,47 |
+| 100 ms | **24/24**, $T_s = 0{,}90\ \mathrm{s}$, maks. aşma %5,93 | 24/24, $1{,}95\ \mathrm{s}$, %1,58 | 24/24, $0{,}64\ \mathrm{s}$, %5,28 | 3/24, $4{,}99\ \mathrm{s}$, %134,82 |
+| 150 ms | **24/24**, $T_s = 1{,}02\ \mathrm{s}$, maks. aşma %5,83 | 23/24, $2{,}38\ \mathrm{s}$, %0,82 | 24/24, $0{,}99\ \mathrm{s}$, %3,72 | 0/24, $5{,}00\ \mathrm{s}$, %211,09 |
+| 200 ms | **24/24**, $T_s = 1{,}12\ \mathrm{s}$, maks. aşma %5,02 | 22/24, $2{,}78\ \mathrm{s}$, %0,46 | 24/24, $1{,}28\ \mathrm{s}$, %3,01 | 0/24, $5{,}00\ \mathrm{s}$, %266,43 |
 
-### Ana sonuç (6 eksenli kol, 12 bağımsız hedef × 2 gürültü tohumu)
+`PV-Governor`, enkodersiz çalışırken `Visual-Only Governor` ablasyonuna göre **1,35–2,48 kat daha hızlı** yerleşir (insansı kolda S1/S2 senaryolarında da $1{,}65\ \mathrm{s}$ vs $2{,}50\ \mathrm{s}$ ve $1{,}90\ \mathrm{s}$ vs $3{,}00\ \mathrm{s}$, $p = 0{,}0001$).
 
-| gecikme | ① İskender Governor (bizim model) | ② ayrıcalıklı bilgili 1/e yöneticisi (referans) | ③ 30 ms'de ayarlı PID |
-|---|---|---|---|
-| 30 ms  | %100 yerleşme, en büyük aşma %3,5 | %92, %18,6 | %83, %29,7 |
-| 60 ms  | %100, %2,8 | %100, %9,9 | %58, %53 |
-| 100 ms | %100, %2,0 | %100, %5,3 | %17, %135 |
-| 150 ms | %100, %0,9 | %100, %3,7 | %0, %211 |
-| 200 ms | %92 (iki tohumda aynı hedef, 6,1–6,3 mm), %0,6 | %100, %3,0 | %0, %251 |
-
-**Bedeli:** İskender Governor 60–200 ms'de ayrıcalıklı bilgili 1/e yöneticisinden 1,9–3,1 kat
-yavaştır. **Dürüst karşılaştırma:** bu kol için ayrı hedeflerde yeniden ayarlanan
-sabit kazanç (k = 1,5 s⁻¹, ayrıcalıklı bilgi girdili) de aynı güvenilirlikte ve daha
-hızlıdır. Zayıflığı bitkidir: servo 5 rad/s'ye yavaşlatılınca başarısı %75–88'e
-düşer, İskender Governor ise gecikmesini yeniden öğrenip %100'de kalır. Kesintili
-(sakkadik) bakışta ayrıcalıklı bilgili 1/e yöneticisi %69'a kadar aşar, İskender Governor
-efferent-kopya ileri modeliyle %3,1'in altında kalır.
-
-### Kamera hızı (fps) artarsa ulaşma kalitesi artar mı? (v8)
-
-Evet, ama bir noktaya kadar ([`reports/v8_framerate.md`](reports/v8_framerate.md), 480 uzanma, `python scripts/run_v8_framerate.py`).
-
-| fps | öğrenilen servo gecikmesi L | başarı (60 / 150 ms) | en büyük aşma (60 / 150 ms) |
-|---|---|---|---|
-| 15 | 0 ms | %79 / %50 | %31,9 / %34,0 |
-| 30 | 10 ms | %100 / %100 | %6,6 / %6,1 |
-| 60 | 25 ms | %100 / %100 | %7,0 / %6,6 |
-| 100 | 50 ms | %100 / %96 | %2,6 / %0,8 |
-| 200 | 50 ms | %100 / %100 | %3,6 / %2,6 |
-
-15 fps'de bir kare (67 ms) servo gecikmesinden (50 ms) uzundur; gecikme öğrenilemez ve kazanç fazla seçilir. 30 fps'den itibaren tüm uzanmalar başarılıdır; en az aşma servo gecikmesinin doğru öğrenildiği 100–200 fps'dedir. 100 → 200 fps az şey değiştirir: etkin gecikmenin %85–95'i görüntü gecikmesi ve servo gecikmesidir.
-
-### Neyi neyle karşılaştırıyoruz?
-
-| Model | Grup | Kısa açıklama |
-|---|---|---|
-| ① **İskender Governor** (`pg`, Algısal 1/e Hız Yöneticisi) | **Bu çalışma (bizim model)** | Yalnız piksel ve zaman damgası alır; gecikmeyi ve kendi kolunu kendisi öğrenir |
-| ② Ayrıcalıklı bilgili 1/e yöneticisi (`governor`) | Referans | Literatürde bilinen 1/e gecikme sınırı k = 1/(e·δ); metrik hata, analitik Jacobian ve gerçek gecikmeyle çalışır |
-| HLSL, İnsan-HDA, Biyo-Pulse | Benmerkezli stereo + gecikme yönetimli modellerimiz | HLSL: İnsansı Stereo Yaklaşma Algısı. HDA: İnsansı Dinamik Yaklaşım. Benmerkezli stereo + görünür boyut füzyonuna yumuşak başlangıç rampası, genlik ve evre ölçekli hız tavanları ekler; v0.9.0 benmerkezli görsel-motor uzanma makalesinde değerlendirilir (aşağıya bakın) |
-| PID, LQR, Sabit kazanç P | Literatür (rakip) | PID: Oransal–İntegral–Türevsel kontrolcü. LQR: Doğrusal Karesel Düzenleyici. P: görsel servonun klasik oransal yasası |
-
-### 3B simülasyon (tarayıcıda)
-
-| demo | ne gösterir |
-|---|---|
-| [**İnsansı kol 3B laboratuvarı**](https://iskenderozkul.github.io/robosimu/figures/human_arm_workbench.html) | Sol göz · sağ göz · 3B sahne; üstten ve yandan görünüş; gövde dönüşü, bilek yönelimi, tek/çift göz, hareketli baş ve hareket paralaksı, tekillik ölçüsü; makale deneylerini toplu oynatan benchmark, animasyonlu 3B örnek ve açıklamalı matematik kartları |
-| [Altı eksenli kol görüntüleyici](https://iskenderozkul.github.io/robosimu/figures/arm_viewer.html) | Makalenin ana kolu, eklem kaydırıcıları |
-| [Ayrıcalıklı bilgi kullanmayan 1/e laboratuvarı (2B)](https://iskenderozkul.github.io/robosimu/figures/v5_oracle_free_lab.html) | Gecikme terimi, öğrenilen gecikme, Broyden ve c kazancıyla canlı ablasyon |
-
-**Makale deneylerini izleyin.** Laboratuvarın 5. sekmesindeki *Makale deneylerini izle* kartı (üstteki *📊 Akademik Benchmark* düğmesi de oraya götürür) makalenin rastgele çalışma hacmi protokolünü (§8.11, Tablo 14) aynı hedefler, başlangıç duruşları ve gürültü tohumlarıyla toplu olarak oynatır. Çalışma hacmi dört bölgeye ayrılır: Z1 yakın, Z2 orta, Z3 sınır ve Z4 erişilemez. Kol rastgele bir duruştan bölgedeki rastgele bir hedefe uzanır ve her hedef dört kontrolcüyle art arda denenir. Üç set seçilebilir: iki göz ve 60 ms ile 48 animasyonlu uzanma, tek göz ve 150 ms ile 48 animasyonlu uzanma, ya da Tablo 13'ün tam protokolü olan 2304 uzanmanın animasyonsuz hızlı hesabı. Başlat, Duraklat, Durdur ve Atla düğmeleri ile hız seçeneği vardır. Sonuçlar makaledeki değerlerin yanında birikir ve CSV olarak indirilebilir.
-
-Aynı sayfadaki *3B örnek* paneli, İskender Governor'ın (bizim model) sabit bir uzanmasını otomatik canlandırır. İki göz ve görüş çizgileri sahnede görünür; sağdaki denklemler (δ<sub>eff</sub>, k, retinal hata, q̇, w(q)) her karede yeniden hesaplanır.
-
-![3B örnek: İskender Governor (bizim model) uzanması ve canlı hesap](figures/kin3d_example.png)
-
-**Python render'ı (GIF) hakkında.** Aşağıdaki animasyon tarayıcı laboratuvarından değil, Python simülatörünün
-çevrimdışı çiziminden gelir (`python -m robosimu simulate models/human_arm.json --posture hanging_natural --target "0.45 0.0 1.10" --controller governor --delay 0.06`).
-Kullanılan kontrolcü **ayrıcalıklı bilgili 1/e yöneticisi (referans)**'dır (metrik hata ve gerçek gecikme alır); bizim model İskender Governor **değildir**.
-Yalnızca insansı kol modelinin sarkık duruştan rafa uzanmasını ve bitki dinamiğini göstermek içindir.
-
-![Python render: ayrıcalıklı bilgili 1/e yöneticisi (referans), insansı kol, 60 ms](figures/human_reach_shelf.gif)
-
-Laboratuvardaki diğer kontrolcüler metrik 3B geri çatım, gerçek gecikme ve eklem
-açısı alır; tork ve enerji gibi bazı göstergeler basitleştirilmiş modellerdir.
-Keşif içindir; makaledeki sayılar Python betiklerinden gelir.
-
-### Tek komutla yeniden üretim
+### Tek Komutla Yeniden Üretim
 
 ```bash
 git clone https://github.com/iskenderozkul/robosimu.git
 cd robosimu
 pip install -e ".[dev]"
-python scripts/run_v5.py                 # devam ettirilebilir; reports/v5_results.jsonl
-python scripts/make_v5_figures.py        # figures/v5/*.png, reports/v5_summary_table.csv
-python scripts/verify_margin_theory.py   # v6 teori şekli ve raporu (simülatör gerekmez)
-pytest tests/test_margin.py tests/test_no_oracle_reach.py   # kabul kapısı
-```
 
-### Benmerkezli stereo görü ve gecikmeden türetilen hız yönetimi makalesi (`v0.9.0`): tüm tablo ve şekillerin yeniden üretimi
+# Birim ve güvenlik duvarı testleri
+pytest -q tests/test_margin.py tests/test_no_oracle_reach.py tests/test_proprioceptive_governor.py
 
-*"Reflecting human-like visuomotor behavior in robotic reaching via egocentric stereo vision and delay-derived speed governance: sampled-data analysis and simulation benchmark"* başlıklı çalışmada; benmerkezli stereo başlık (disparite + görünür boyut füzyonu ve boyun ötelemeli tek göz kalibrasyonu), örneklenmiş veri salınımsızlık analizi (`δ_eff = δ + nT/2`), HDA kontrolcüsü ve tork/sınır ağırlıklı DLS eşlemesi değerlendirilir. Makaledeki her tablo ve şekil aşağıdaki komutlarla bire bir yeniden üretilir:
-
-```bash
-python scripts/nonoscillation_bound.py                                                # Tablo 3  (kesin örneklenmiş salınımsızlık sınırı)
+# Tüm makale tabloları ve şekilleri
+python scripts/nonoscillation_bound.py                                                # Tablo 3
 python -m robosimu.cli stereo-study models/six_axis_arm.json --out reports --seeds 10 # Tablo 5–6 -> reports/stereo_singularity.md
 python scripts/run_v4_shelf.py                                                        # Tablo 7   -> reports/v4_shelf.md
 python -m robosimu.cli benchmark models/human_arm.json --out reports --seeds 10       # Tablo 8   -> reports/academic_benchmark.md
 python scripts/retune_p_baseline.py                                                   # Tablo 9 (P*) -> reports/R2/retune_p.json
-python scripts/run_s4_vision_modes.py                                                 # Bölüm 4.4 S4 10-tohum görü kipi -> reports/R2/s4_vision_modes.json
+python scripts/run_s4_vision_modes.py                                                 # Bölüm 4.4 S4 -> reports/R2/s4_vision_modes.json
 python scripts/run_literature_models.py --seeds 10                                    # Tablo 8 (MJF, SIMC), Tablo 10–11 -> reports/R3/
-python scripts/make_v4_figures.py                                                     # Şekil 1–5 ve grafik verileri -> figures/v4/
+python scripts/run_e6_proprioceptive.py                                               # Tablo 12–13 & Deney E6 -> reports/E6/
+python scripts/make_v4_figures.py                                                     # Şekil 1–6 & grafik verileri -> figures/v4/
+python scripts/make_v4_model_figures.py                                               # İki dilli (EN/TR) Şekil 1, 2, 5, 6 & chart_data_v4.json
 ```
-
-Yazılımdaki kontrolcü karşılıkları: HDA = `hdap`, HLSL = `hlsl`, basamak başlangıçlı yönetici = `governor`, minimum sarsıntılı geri besleme (Hoff–Arbib + eferans kopyası öngörücüsü) = `mjf`, SIMC P = `simc`, Smith öngörücüsü = `smith`, senaryo başına yeniden ayarlı P\* = `fixed` (`--k`). **Ardıl modele geçiş gerekçesi:** Aynı bilgiyi alan eferans kopyası öngörücülü `mjf` referansı HDA'dan daha pürüzsüz ve eksik tahmin edilen gecikmeye karşı daha dayanıklı çıkmış (`reports/R3/`); bu bulgular, gecikmeyi zaman damgalarından ölçen, servo gecikmesini öğrenen ve eferans kopyası ileri modeli kullanan ayrıcalıklı bilgisiz İskender Governor'a (`robosimu/perceptual_governor.py`) geçişi motive etmiştir. Tarayıcı laboratuvarındaki beş senaryolu kıyaslama bu protokolün basitleştirilmiş bir karşılığıdır; makaledeki tüm sayılar yukarıdaki Python komutlarından gelir.
-
-### Dürüst sınırlar
-
-* **Yalnız simülasyon.** Motor modelleri katalog düzeyindedir; sürtünme ve
-  boşluk (backlash) bir test düzeneğinden tanımlanmamıştır.
-* Kesin sınır skaler, doğrusal bir döngü içindir. Gerçek bitkide hız/ivme
-  sınırları ve Jacobian hatası vardır; teori bir **mekanizma** verir, ispat değil.
-* Eklem sınırları ele alınmıyor: sınıra çarpan eklem öğrenilen Jacobian'ı geçersiz kılar.
-* Tek göz, ancak boyut oranı biliniyorsa çalışır; %5 hata derinliği yanlış öğretir.
 
 ---
 
 ## English
 
-### What this is
+### Scope and Architecture
 
-A person reaching for a cup does not read joint angles, does not compute the
-distance in centimetres and does not know their own visual latency as a number.
-This repository contains a controller that works under the same restrictions,
-and a simulator that tests it fairly.
+`robosimu` is a dependency-light rigid-body simulation and reproducible visuomotor benchmarking suite for six-axis industrial and anatomically constrained human-scale arms. Version `1.0.0` unifies coarse end-range proprioception with egocentric stereo vision and sampled-data $1/e$ delay governance under a strict three-group taxonomy:
 
-**İskender Governor** (our model; the perceptual 1/e speed governor, `robosimu/perceptual_governor.py`, `pg`) receives
-**only** the pixel coordinates of hand and target in two cameras plus
-capture/arrival timestamps (`TimestampedObservation`). It never reads joint
-angles, the analytic Jacobian, metric distances or the true delay; a test checks
-the packet type and the controller interface. It learns its image Jacobian and
-servo lag from a 2.6 s babbling routine and commands
+1. **Proposed Model: `PV-Governor`** ([`robosimu/proprioceptive_governor.py`](robosimu/proprioceptive_governor.py), controller key `pvg`)
+   - **Phase 1 (Proprioceptive Ballistic Launch):** When the hand starts outside the cameras' field of view (e.g., `hanging_natural`, `reach_high`, `side_guard`, `shelf_pre_reach`), coarse, 4-bit quantized end-range joint-tension feedback $\psi(q) \in [-1, 1]^5$ ([`robosimu/proprioception.py`](robosimu/proprioception.py)) paired with a learned central retinal gaze bias $B_{\mathrm{gaze}}$ autonomously drives the hand into the binocular FOV. No calibrated joint angles (rad/deg), analytic Jacobians, metric target coordinates, or true delays are exposed to the controller.
+   - **Phase 2 (Visual $1/e$ Homing with Efference-Copy Latency Compensation):** Once the hand enters the FOV, a smooth $100\ \mathrm{ms}$ raised-cosine handoff $\alpha(t)$ blends control into a posture-indexed RBF image-Jacobian loop $\hat J(\psi)$ governed by the delay-derived gain law using timestamped delay observations $\delta_{\mathrm{obs}}$ and identified servo lag $L$:
+     ```
+     k = (1/e) / δ_eff ,    δ_eff = (1 − γ_ec) δ_obs + L + (n − 1)T/2 + h/2   (γ_ec = 0.55)
+     ```
+2. **Variants and Ablations:**
+   - **Visual-Only $1/e$ Governor (`pg`):** Pixels-and-timestamps-only ablation without proprioception ([`robosimu/perceptual_governor.py`](robosimu/perceptual_governor.py)).
+   - **PV-Governor Component & Sensor Ablations:** Without gaze-bias launch (`pvg_no_gaze`), without efference-copy latency compensation (`pvg_no_ec`), and degraded 3-bit noisy pure-deadzone sensor (`pvg_coarse3bit`).
+   - **HDA (`hdap`) & HLSL (`hlsl`):** Metric stereo-looming variants isolating smooth onset ($\phi$), amplitude-scaled speed caps, and proximal-to-distal joint velocity sequencing.
+   - **Oracle $1/e$ Governor (`governor`):** Step-onset privileged metric reference applying $k = 1/(e\,\delta_{\mathrm{eff}})$ with true delay and analytic Jacobian.
+   - **Mechanism Ablations:** Uniform DLS, static monocular head, no trunk yaw rotation.
+3. **Baselines:**
+   - **PID**, **LQR**, **Fixed-Gain P (`fixed`)**, **Smith Predictor (`smith`)**, per-scenario retuned **P\***, **SIMC P (`simc`)**, and Hoff–Arbib **Minimum-Jerk Feedback with efference-copy predictor (`mjf`)**.
 
-```
-k = (1/e) / δ_eff ,    δ_eff = δ_obs + L + (n−1)T/2 + T/2
-```
+### Sampled-Data Theory & Exact Non-Oscillation Boundary
 
-### Why 1/e (v6 theory)
+In [`robosimu/margin.py`](robosimu/margin.py) and [`scripts/nonoscillation_bound.py`](scripts/nonoscillation_bound.py), numerical root analysis of the sampled loop with period $T$, visual delay $\delta$, $n$-frame averaging, and zero-order hold confirms that $\delta_{\mathrm{eff}} = \delta + nT/2$ remains within **1.8 %** of the exact non-oscillation boundary across $\delta/T \le 18$ and $1 \le n \le \delta/T$, whereas omitting the zero-order hold ($\delta + (n-1)T/2$) exceeds the boundary by **3–24 %**.
 
-`k·δ ≤ 1/e` is the classical boundary between monotone and oscillatory decay of
-a delayed integrator. v6 computes the **exact** boundary of the sampled loop
-(`robosimu/margin.py`, `reports/v6_margin_theory.md`):
+### Key Experiment E6 Findings (`reports/E6/e6_proprioceptive_benchmark.md`)
 
-* for n = 1 the exact gain is `g* = d^d/(d+1)^(d+1)` and `k*(dT + T/2) → 1/e`;
-* with 8-frame averaging the exact boundary and the law agree **within 1.2 %**
-  over 30–200 ms (`k*·δ_eff = 0.364–0.369`), so `δ_eff` puts the law on the
-  exact boundary rather than below it;
-* a wrong body schema scales each closed-loop mode by an eigenvalue λ of
-  `M = J Ĵ⁺`: **λ > 1 predicts overshoot, λ < 1 predicts a slow axis**. This
-  single mechanism predicts the removed-delay ablation (60 ms: 12.2 % predicted
-  vs 11.6 % observed; 150 ms: 46.7 % vs 41.9 %).
+1. **Out-of-FOV Autonomous Acquisition (E6a — Human-Scale Arm, `enforce_fov=True`, 10 paired seeds):**
+   - `PV-Governor (Proposed)` achieves **10/10 FOV acquisition** ($T_{\mathrm{FOV}} = 0.32\text{–}1.55\ \mathrm{s}$) and **10/10 settling** across all evaluated out-of-FOV postures (`hanging_natural`, `reach_high`, `side_guard`, `shelf_pre_reach`) at 60 and 120 ms delay, with **0.01–0.07 % overshoot** and **$0.41\text{–}0.76\ \mathrm{mm}$ final error**.
+   - Without proprioception, `Visual-Only 1/e Governor (Ablation)` remains **0/10** across every out-of-FOV posture ($e_f = 340\text{–}761\ \mathrm{mm}$).
+   - Degrading the sensor to a 3-bit noisy pure deadzone (`pvg_coarse3bit`) preserves 10/10 success on extreme-range postures (`hanging_natural`, `side_guard`) but fails (0/10) on overhead postures (`reach_high`, `shelf_pre_reach`) where trajectory transits mid-range before FOV entry.
+2. **Encoder-Free Speed & Delay Robustness (E6b — Six-Axis Arm, 30–200 ms, 24 reaches per delay):**
 
-### Main result (six-axis arm, 12 independent targets × 2 noise seeds, 0.25 px noise)
+| Delay | PV-Governor (Proposed) | Visual-Only 1/e (`pg`, Ablation) | Oracle 1/e (Variant) | PID @30 ms (Baseline) |
+|---|---:|---:|---:|---:|
+| 30 ms  | **24/24**, $T_s = 0.93\ \mathrm{s}$, max OS 7.82 % | 24/24, $1.26\ \mathrm{s}$, 3.44 % | 22/24, $3.65\ \mathrm{s}$, 18.61 % | 22/24, $4.04\ \mathrm{s}$, 34.26 % |
+| 60 ms  | **24/24**, $T_s = 0.79\ \mathrm{s}$, max OS 7.36 % | 24/24, $1.55\ \mathrm{s}$, 2.63 % | 24/24, $1.08\ \mathrm{s}$, 9.88 % | 18/24, $4.70\ \mathrm{s}$, 60.47 % |
+| 100 ms | **24/24**, $T_s = 0.90\ \mathrm{s}$, max OS 5.93 % | 24/24, $1.95\ \mathrm{s}$, 1.58 % | 24/24, $0.64\ \mathrm{s}$, 5.28 % | 3/24, $4.99\ \mathrm{s}$, 134.82 % |
+| 150 ms | **24/24**, $T_s = 1.02\ \mathrm{s}$, max OS 5.83 % | 23/24, $2.38\ \mathrm{s}$, 0.82 % | 24/24, $0.99\ \mathrm{s}$, 3.72 % | 0/24, $5.00\ \mathrm{s}$, 211.09 % |
+| 200 ms | **24/24**, $T_s = 1.12\ \mathrm{s}$, max OS 5.02 % | 22/24, $2.78\ \mathrm{s}$, 0.46 % | 24/24, $1.28\ \mathrm{s}$, 3.01 % | 0/24, $5.00\ \mathrm{s}$, 266.43 % |
 
-| delay | ① İskender Governor (our model) | ② oracle 1/e governor (reference) | ③ PID tuned @30 ms |
-|---|---|---|---|
-| 30 ms  | 100 % settle, max OS 3.5 % | 92 %, 18.6 % | 83 %, 29.7 % |
-| 60 ms  | 100 %, 2.8 % | 100 %, 9.9 % | 58 %, 53 % |
-| 100 ms | 100 %, 2.0 % | 100 %, 5.3 % | 17 %, 135 % |
-| 150 ms | 100 %, 0.9 % | 100 %, 3.7 % | 0 %, 211 % |
-| 200 ms | 92 % (same target fails on both seeds, 6.1–6.3 mm), 0.6 % | 100 %, 3.0 % | 0 %, 251 % |
+Across 30–200 ms, `PV-Governor` settles **1.35–2.48× faster** than `Visual-Only 1/e Governor` while eliminating all unsettled tails (`24/24` across every latency). In the human-scale S1/S2 protocol (`retracted_compact`), it achieves $T_s = 1.65 \pm 0.02\ \mathrm{s}$ vs $2.50 \pm 0.01\ \mathrm{s}$ at 60 ms and $1.90 \pm 0.03\ \mathrm{s}$ vs $3.00 \pm 0.03\ \mathrm{s}$ at 120 ms ($p = 0.0001$, paired permutation test).
 
-**Price:** 1.9–3.1× slower than the oracle 1/e governor at 60–200 ms.
-**Honest comparison:** a fixed gain retuned for this arm on separate tuning
-targets (k = 1.5 s⁻¹, oracle inputs) is just as reliable (100 %, max overshoot
-4.6–6.0 %) and faster. Its weakness is the plant: with the joint servo slowed to
-5 rad/s and no retuning it drops to 75–88 % success and 11–14 % overshoot, while
-İskender Governor re-learns its lag (75 ms) and keeps 100 %. With intermittent,
-saccade-like vision the oracle 1/e governor overshoots up to 69 %; İskender
-Governor with its efference-copy forward model stays at or below 3.1 %.
-Details: `reports/v5_summary.md`, `reports/v5_tune_fixed.jsonl`,
-`reports/v5_plant_shift.jsonl`, `reports/v5_intermittent_gaze.jsonl`.
+### Repository Layout
 
-### Does a faster camera (higher fps) improve reaching? (v8)
-
-Yes, but only up to a point ([`reports/v8_framerate.md`](reports/v8_framerate.md), 480 reaches, `python scripts/run_v8_framerate.py`).
-
-| fps | identified servo lag L | success (60 / 150 ms) | max overshoot (60 / 150 ms) |
-|---|---|---|---|
-| 15 | 0 ms | 79 % / 50 % | 31.9 % / 34.0 % |
-| 30 | 10 ms | 100 % / 100 % | 6.6 % / 6.1 % |
-| 60 | 25 ms | 100 % / 100 % | 7.0 % / 6.6 % |
-| 100 | 50 ms | 100 % / 96 % | 2.6 % / 0.8 % |
-| 200 | 50 ms | 100 % / 100 % | 3.6 % / 2.6 % |
-
-At 15 fps one frame (67 ms) is longer than the servo lag (50 ms), so the lag cannot be identified and the gain is set too high. From 30 fps on every reach succeeds; the lowest overshoot comes at 100–200 fps, where the lag is identified correctly. 100 → 200 fps changes little: 85–95 % of the effective delay is image delay and servo lag.
-
-### What is compared with what?
-
-| Model | Group | In short |
-|---|---|---|
-| ① **İskender Governor** (`pg`, perceptual 1/e speed governor) | **This work (our model)** | Pixels and timestamps only; learns its delay and its arm itself |
-| ② Oracle 1/e governor (`governor`) | Reference | The 1/e delay bound known from the literature, k = 1/(e·δ), given metric error, analytic Jacobian and true delay |
-| HLSL, Human-HDA, Bio-Pulse | Egocentric stereo + delay-governed models | HLSL: human-like stereo looming; HDA: human-like dynamic approach; combine egocentric stereo + looming fusion with smooth onset, amplitude-scaled caps, and proximal-to-distal joint limits; evaluated in the v0.9.0 egocentric visuomotor reaching manuscript (see below) |
-| PID, LQR, Fixed gain P | Literature (baselines) | PID: proportional–integral–derivative; LQR: linear quadratic regulator; P: classical proportional visual-servo law |
-
-### Interactive 3D simulation
-
-| demo | what it shows |
+| Path | Contents |
 |---|---|
-| [**Human-like arm 3D workbench**](https://iskenderozkul.github.io/robosimu/figures/human_arm_workbench.html) | left eye · right eye · 3D scene; top and side views; trunk yaw, wrist orientation, one or two eyes, moving head with motion parallax, singularity measure; batch replay of the paper's experiments, animated 3D example, annotated maths cards |
-| [Six-axis arm viewer](https://iskenderozkul.github.io/robosimu/figures/arm_viewer.html) | the paper's main arm with joint sliders |
-| [Oracle-free 1/e lab (2D)](https://iskenderozkul.github.io/robosimu/figures/v5_oracle_free_lab.html) | toggle the delay term, learned lag, Broyden and the gain c to see the ablation live |
+| `robosimu/proprioception.py` | Coarse quantized end-range tension sensor $\psi(q)$ and `ProprioceptiveObservation` firewall |
+| `robosimu/proprioceptive_governor.py` | Proposed master controller `PV-Governor` (`pvg`), RBF Jacobian interpolation, developmental schema calibration |
+| `robosimu/perceptual_governor.py` | Visual-only ablation `PerceptualGovernor` (`pg`, pixels + timestamps only) |
+| `robosimu/margin.py` | Exact discrete sampled-data $1/e$ non-oscillation boundary analysis |
+| `robosimu/simulator.py` | Two-rate plant (1 kHz joint servo, 100 Hz delayed stereo vision, `enforce_fov`, proprioceptive lag) |
+| `robosimu/stereo.py`, `v43.py` | Pinhole stereo rig, looming cues, 2-DOF neck, `TimestampedObservation` firewall |
+| `robosimu/controllers.py`, `literature.py` | Variant (`governor`, `hlsl`, `hdap`) and baseline (`pid`, `lqr`, `fixed`, `smith`, `simc`, `mjf`) controllers |
+| `models/` | `six_axis_arm.json`, `human_arm.json` (DH parameters, masses, per-joint motor specs) |
+| `scripts/` | Experiment (`run_e6_proprioceptive.py`, `run_literature_models.py`, etc.), figure, and check scripts |
+| `reports/` | Reproducible outputs (`E6/`, `R2/`, `R3/`, CSV/JSON/MD) |
+| `figures/` | Publication figures (`figures/v4/`) and interactive EN/TR 3D browser workbenches |
+| `tests/` | Firewall, margin theory, and end-to-end acceptance gates (`test_proprioceptive_governor.py`, `test_no_oracle_reach.py`, `test_margin.py`) |
 
-**Watch the paper's experiments.** The *Makale deneylerini izle* card in tab 5 of the workbench (also reached with the *📊 Akademik Benchmark* button) replays the randomised-workspace protocol of the paper (§8.11, Table 14) with the same targets, start postures and noise seeds. The workspace is split into four shells: Z1 near, Z2 middle, Z3 boundary and Z4 unreachable. The arm reaches from a random posture to a random target in a shell, and each target is tried by four controllers in a row. Three sets are available: 48 animated reaches with two eyes at 60 ms, 48 animated reaches with one eye at 150 ms, or a fast, non-animated run of the full 2304-reach Table 13 protocol. Start, pause, stop, skip and speed controls are provided; results accumulate next to the paper's values and can be exported as CSV.
-
-The *3D example* panel animates a fixed reach of İskender Governor (our model) with both eyes and their sight lines; the equations beside it (δ<sub>eff</sub>, k, retinal error, q̇, w(q)) are recomputed every frame.
-
-**About the GIF.** The animation below is an offline render of the Python simulator, not the browser
-workbench. Its controller is the **oracle 1/e governor** (reference; metric error and true delay), **not** our model İskender Governor;
-it only illustrates the human-like arm model reaching from a hanging posture to a shelf.
-
-![Python render: oracle 1/e governor (reference), human-like arm, 60 ms](figures/human_reach_shelf.gif)
-
-The workbench is available in Turkish and English. Its other controllers receive metric 3D
-reconstructions, the true delay and joint angles, and some displayed quantities
-(torque, energy) use simplified models; it is meant for exploration. Numbers in
-the paper come from the Python scripts. `figures/human_arm_workbench.html` is the maintained
-version of the workbench; the generator template in `robosimu/workbench_html.py` is older and does
-not yet contain the randomised-workspace benchmarks, so do not overwrite the HTML by regenerating it.
-
-### Reproduce
+### Reproduce All Tables and Figures
 
 ```bash
 git clone https://github.com/iskenderozkul/robosimu.git
 cd robosimu
 pip install -e ".[dev]"
-python scripts/run_v5.py                 # resumable; writes reports/v5_results.jsonl
-python scripts/make_v5_figures.py        # writes figures/v5/*.png and reports/v5_summary_table.csv
-python scripts/verify_margin_theory.py   # v6 theory figure and report (no simulator needed)
-pytest tests/test_margin.py tests/test_no_oracle_reach.py   # acceptance gate
-```
 
-Robustness, plant-shift, intermittent-gaze and encoderless runs:
-`scripts/run_v5_robustness.py`, `scripts/run_v6_encoderless.py`.
+pytest -q tests/test_margin.py tests/test_no_oracle_reach.py tests/test_proprioceptive_governor.py
 
-### Repository layout
-
-| path | content |
-|---|---|
-| `robosimu/perceptual_governor.py` | the oracle-free controller |
-| `robosimu/margin.py` | exact-boundary theory (v6), pure NumPy |
-| `robosimu/simulator.py` | two-rate plant: 1 kHz joint servo, 100 Hz delayed stereo vision; encoderless drive mode |
-| `robosimu/stereo.py`, `v43.py` | pinhole stereo rig, neck, `TimestampedObservation` firewall |
-| `robosimu/controllers.py` | fixed, adaptive, Smith, Broyden, PID, LQR, governor baselines |
-| `robosimu/literature.py` | literature reference controllers (`SimcProportional`, Hoff–Arbib `MinimumJerkFeedback` + efference-copy predictor) and `ldlj` smoothness metric |
-| `robosimu/pulse_look.py` | look–pulse–brake controller for the encoderless plant |
-| `models/` | `six_axis_arm.json`, `human_arm.json` (DH, masses, per-joint motors) |
-| `scripts/` | experiment, figure and theory scripts |
-| `reports/` | raw results (CSV/JSONL), summaries, statistics |
-| `figures/` | paper figures and the interactive HTML simulations |
-| `docs/` | design notes (Turkish): theory, assumptions, human speed profiles |
-
-### The simulator in brief
-
-Dependency-light (NumPy + Pillow; no ROS, PyBullet or SciPy): DH forward and
-inverse kinematics; link-Jacobian Newton–Euler inverse dynamics; DC, BLDC and
-stepper drive models with gearbox, current limit, torque ramp and regeneration;
-a two-rate plant (1 kHz joint servo under a 15–100 Hz visual loop); delayed,
-noisy stereo pixels; academic scenarios (delay, frame rate, anisotropic noise,
-jitter, delay jumps, Fitts) with bootstrap and Wilson intervals, paired
-permutation tests and Holm correction. Every joint of a model may carry a
-different motor; see `models/README.md` for the JSON format.
-
-```bash
-python -m robosimu validate models/six_axis_arm.json
-python -m robosimu simulate models/human_arm.json --posture hanging_natural \
-    --target "0.45 0.0 1.10" --controller governor --delay 0.06 --gif figures/reach.gif
-python -m robosimu scenarios models/six_axis_arm.json --out reports --seeds 5 --reaches 6 --jobs 8
-python -m robosimu motor-compare models/six_axis_arm.json --out reports
-```
-
-### Egocentric stereo visuomotor reaching manuscript (`v0.9.0`): full reproduction of tables and figures
-
-The manuscript *"Reflecting human-like visuomotor behavior in robotic reaching via egocentric stereo vision and delay-derived speed governance: sampled-data analysis and simulation benchmark"* evaluates an egocentric stereo head (binocular disparity + apparent-size fusion and monocular neck-translation scale calibration), sampled-data non-oscillation bounds (`δ_eff = δ + nT/2`), the HDA controller, and torque/limit-weighted DLS across six-axis industrial and human-scale arms. Every table and figure is reproduced by:
-
-```bash
-python scripts/nonoscillation_bound.py                                                # Table 3  (exact sampled non-oscillation boundary)
+python scripts/nonoscillation_bound.py                                                # Table 3
 python -m robosimu.cli stereo-study models/six_axis_arm.json --out reports --seeds 10 # Tables 5–6 -> reports/stereo_singularity.md
 python scripts/run_v4_shelf.py                                                        # Table 7   -> reports/v4_shelf.md
 python -m robosimu.cli benchmark models/human_arm.json --out reports --seeds 10       # Table 8   -> reports/academic_benchmark.md
 python scripts/retune_p_baseline.py                                                   # Table 9 (P*) -> reports/R2/retune_p.json
-python scripts/run_s4_vision_modes.py                                                 # Sec. 4.4 S4 10-seed vision modes -> reports/R2/s4_vision_modes.json
+python scripts/run_s4_vision_modes.py                                                 # Sec. 4.4 S4 -> reports/R2/s4_vision_modes.json
 python scripts/run_literature_models.py --seeds 10                                    # Table 8 (MJF, SIMC), Tables 10–11 -> reports/R3/
-python scripts/make_v4_figures.py                                                     # Figures 1–5 & chart data -> figures/v4/
+python scripts/run_e6_proprioceptive.py                                               # Tables 12–13 & Exp. E6 -> reports/E6/
+python scripts/make_v4_figures.py                                                     # Figures 1–6 (EN) -> figures/v4/
+python scripts/make_v4_model_figures.py                                               # Bilingual EN/TR schematics, Fig. 6 & chart_data_v4.json
 ```
-
-Controller identifiers in the package: HDA = `hdap`, HLSL = `hlsl`, step-onset governor = `governor`, minimum-jerk feedback (Hoff–Arbib + efference-copy predictor) = `mjf`, SIMC P = `simc`, Smith predictor = `smith`, per-scenario retuned P\* = `fixed` (`--k`). **Why this stage motivated the oracle-free successor:** given identical inputs, the literature reference (`mjf`) achieved smoother trajectories and higher robustness to underestimated latency (`reports/R3/`), motivating the oracle-free İskender Governor (`robosimu/perceptual_governor.py`, v5–v8) which measures latency from timestamps, identifies servo lag via motor babbling, and incorporates an efference-copy forward model. The five-scenario benchmark in the browser workbench is a simplified exploration counterpart; all manuscript numbers are generated by the Python commands above.
 
 ### Limitations
 
-* **Simulation only.** Motor models are datasheet-level; friction and backlash
-  are not identified from a rig. No hardware validation is claimed.
-* The exact boundary is for a scalar linear loop; the plant adds rate and
-  acceleration limits and schema error. The theory gives a mechanism, not a proof.
-* Joint limits are not handled: a joint at its limit invalidates the learned Jacobian.
-* One-eye reaching works only when the size ratio is known; a 5 % error converges to the wrong depth.
+* **Simulation only.** Rigid-body dynamics and datasheet motor models omit physical gear backlash, tendon compliance, rolling shutter, motion blur, and human participant testing; hardware validation remains necessary.
+* **Coarse proprioceptive assumptions.** While no calibrated joint angles are exposed, `PV-Governor` requires monotonic end-range tension signals and weak mid-range sensitivity (`mid_slope = 0.35`) to recover from overhead mid-range-crossing postures (`reach_high`, `shelf_pre_reach`).
+* **Uncompensated smoothness/delay mismatch.** On unconstrained in-FOV reaches with exact command tracking, the oracle minimum-jerk feedback baseline (`mjf`) remains smoother (LDLJ −8.0 vs −12.3) and more resilient to halved delay estimates.
 
 ### Citation
 

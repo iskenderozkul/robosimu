@@ -61,7 +61,7 @@ Kanıt: adil simülasyon benchmark'ı (A3) + küçük donanım doğrulaması. He
 
 ## 0.7 Kapı metinleri (TODO_dogru_yol'dan alındı, değiştirilmez)
 
-**G1:** H1+H3 destek ⇒ donanıma geç. H1 çürük ⇒ "güvenli ama muhafazakâr alt sınır" çerçevesi. H3 çürük ⇒ yasa `c(δ)` düzeltmesiyle güncellenir veya iddia daraltılır. Ayarlı rakipler her yerde geçiyor ⇒ "ayarsız yöntemin bedeli" raporlanır; katkı benchmark olur.
+**G1:** H1+H3 destek ⇒ donanıma geç. H1 çürük ⇒ "güvenli ama muhafazakâr alt sınır" çerçevesi. H3 çürük ⇒ yasa `c(δ)` düzeltmesiyle güncellenir veya iddia daraltılır. Ayarlı karşılaştırma yöntemleri her yerde geçiyor ⇒ "ayarsız yöntemin bedeli" raporlanır; katkı benchmark olur.
 
 **G0:** Literatürde aynı fikir bulunursa ⇒ katkı "açık kaynak benchmark + donanım doğrulaması"ya kayar.
 

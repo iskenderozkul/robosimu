@@ -11,6 +11,9 @@ from .motors import MotorState, drive
 from .stereo import (NeckKinematics, StereoCameraConfig, StereoCameraRig,
                      StereoObservation, compute_singularity_metrics,
                      singularity_safe_joint_velocities)
+from .proprioception import (EndRangeProprioceptionConfig,
+                             ProprioceptiveObservation,
+                             sense_end_range_tension)
 from .v43 import TimestampedObservation
 
 
@@ -39,6 +42,8 @@ class SimConfig:
     encoderless: bool = False                  # v6: no joint servo; motors get only a drive command
     drive_damping: float = 40.0                # back-EMF / gearbox damping (x mass-matrix diagonal at q0), 1/s
     brake: bool = True                         # per-joint holding brake engages when its command is zero
+    enforce_fov: bool = False                  # gate zero-oracle pixel hand feedback by physical camera FOV
+    proprio_cfg: EndRangeProprioceptionConfig | None = None
 
 
 @dataclass
@@ -107,6 +112,10 @@ def simulate_reach(model: ArmModel, q0, target, controller, cfg: SimConfig | Non
     qd_ref = np.zeros(model.n)
     p_ref = p0.copy()
     buffer = [p0.copy() for _ in range(int(lags.max()) + 1)]
+    q_buffer = [q0.copy() for _ in range(int(lags.max()) + 1)]
+    first_fov_time: float | None = None
+    fov_steps = 0
+    uses_proprio = bool(getattr(controller, "uses_proprioception", False))
 
     energy = 0.0
     w_mech = 0.0
@@ -155,6 +164,9 @@ def simulate_reach(model: ArmModel, q0, target, controller, cfg: SimConfig | Non
         # ---- delayed measurement and resolved-rate reference update
         lag_k = int(lags[k])
         p_delayed = buffer[-1 - lag_k].copy() if lag_k > 0 else buffer[-1].copy()
+        prop_cfg = cfg.proprio_cfg or EndRangeProprioceptionConfig()
+        prop_lag = min(lag_k, int(round(prop_cfg.proprio_delay_s / servo_dt)))
+        q_prop_delayed = q_buffer[-1 - prop_lag].copy() if prop_lag > 0 else q_buffer[-1].copy()
         if not joint_direct:
             set_delay = getattr(controller, "set_delay", None)
             if callable(set_delay):
@@ -185,15 +197,51 @@ def simulate_reach(model: ArmModel, q0, target, controller, cfg: SimConfig | Non
                     neck_pan=neck_kin.pan if neck_kin else 0.0,
                     neck_tilt=neck_kin.tilt if neck_kin else 0.0)
                 stereo_obs_list.append(obs_st)
+                p_cam_del = stereo_rig.world_to_cam(p_delayed)
+                hand_in_fov = bool(
+                    float(p_cam_del[2]) > 0.15
+                    and 0.0 <= float(obs_st.uv_left_gripper[0]) <= cfg.stereo.image_width
+                    and 0.0 <= float(obs_st.uv_left_gripper[1]) <= cfg.stereo.image_height
+                    and 0.0 <= float(obs_st.uv_right_gripper[0]) <= cfg.stereo.image_width
+                    and 0.0 <= float(obs_st.uv_right_gripper[1]) <= cfg.stereo.image_height
+                )
+                if hand_in_fov:
+                    fov_steps += 1
+                    if first_fov_time is None:
+                        first_fov_time = float(t)
                 if joint_direct:
-                    # ZERO-ORACLE: pixels + timestamps only
-                    pkt = TimestampedObservation(
-                        t_cap=max(0.0, t - float(delays[k])), t_arr=t, t_now=t,
-                        hand=np.array([obs_st.uv_left_gripper, obs_st.uv_right_gripper], float),
-                        target=np.array([obs_st.uv_left_target, obs_st.uv_right_target], float))
-                    controller.step_obs(pkt)
-                    qd_direct = np.asarray(controller.last_qd, float)
-                    dq_neck_now = np.asarray(controller.last_dq_neck, float)
+                    t_cap = max(0.0, t - float(delays[k]))
+                    tgt_px = np.array([obs_st.uv_left_target, obs_st.uv_right_target], float)
+                    if uses_proprio:
+                        psi = sense_end_range_tension(q_prop_delayed, limits, prop_cfg, rng=rng, n_dof=5)
+                        in_view = hand_in_fov if cfg.enforce_fov else True
+                        hand_px = (
+                            np.array([obs_st.uv_left_gripper, obs_st.uv_right_gripper], float)
+                            if in_view else None
+                        )
+                        pkt_p = ProprioceptiveObservation(
+                            t_cap=t_cap, t_arr=t, t_now=t,
+                            hand=hand_px, target=tgt_px,
+                            hand_in_fov=in_view, proprio=psi,
+                        )
+                        controller.step_obs(pkt_p)
+                        qd_direct = np.asarray(controller.last_qd, float)
+                        dq_neck_now = np.asarray(controller.last_dq_neck, float)
+                    elif cfg.enforce_fov and not hand_in_fov:
+                        if callable(getattr(controller, "step_blind", None)) and getattr(controller, "e_obs", None) is not None:
+                            qd_direct = np.asarray(controller.step_blind(t), float)
+                        else:
+                            qd_direct = np.zeros(5)
+                        dq_neck_now = np.zeros(2)
+                    else:
+                        # ZERO-ORACLE: pixels + timestamps only
+                        pkt = TimestampedObservation(
+                            t_cap=t_cap, t_arr=t, t_now=t,
+                            hand=np.array([obs_st.uv_left_gripper, obs_st.uv_right_gripper], float),
+                            target=tgt_px)
+                        controller.step_obs(pkt)
+                        qd_direct = np.asarray(controller.last_qd, float)
+                        dq_neck_now = np.asarray(controller.last_dq_neck, float)
                     v_cmd = np.zeros(3)
                 else:
                     set_sigma = getattr(controller, "set_sigma", None)
@@ -314,6 +362,7 @@ def simulate_reach(model: ArmModel, q0, target, controller, cfg: SimConfig | Non
             if bool((over_ | under_).any()):
                 qd = np.where(over_ | under_, 0.0, qd)
             buffer.append(end_effector_position(model, q))
+            q_buffer.append(q.copy())
 
         motors.append(states)
         records["tau"].append(tau_actual.copy())
@@ -382,6 +431,10 @@ def simulate_reach(model: ArmModel, q0, target, controller, cfg: SimConfig | Non
         info = getattr(controller, "info", {}) or {}
         metrics.update({
             "zero_oracle": True,
+            "uses_proprioception": uses_proprio,
+            "fov_acquired": first_fov_time is not None,
+            "time_to_fov_s": float(first_fov_time) if first_fov_time is not None else float("nan"),
+            "fov_fraction": float(fov_steps) / max(1, sampled_visual_frames),
             "delta_obs_s": float(info.get("delta_obs", 0.0)),
             "delta_eff_s": float(info.get("delta_eff", 0.0)),
             "n_star": int(info.get("n_star", 1)),

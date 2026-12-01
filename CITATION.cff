@@ -1,9 +1,9 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
-title: "robosimu: oracle-free visual reaching with İskender Governor, a perceptual 1/e speed governor"
+title: "robosimu: two-phase proprioceptive-visual 1/e robotic reaching benchmark and rigid-body simulator"
 type: software
-version: "0.9.0"
-date-released: 2026-11-30
+version: "1.0.0"
+date-released: 2026-12-01
 license: MIT
 authors:
   - family-names: "Ozkul"
@@ -14,6 +14,7 @@ authors:
 keywords:
   - robotics
   - visual servoing
+  - proprioception
   - time delay
   - reaching
   - uncalibrated control
@@ -22,8 +23,9 @@ keywords:
 repository-code: "https://github.com/iskenderozkul/robosimu"
 url: "https://iskenderozkul.github.io/robosimu/"
 abstract: >-
-  Dependency-light rigid-body simulator for six-axis and human-like arms with
-  per-joint motor and drive models, and an oracle-free visual reaching
-  controller (İskender Governor, a perceptual 1/e speed governor) that sees only pixels and timestamps.
-  Includes the benchmark, ablations, exact-boundary theory and an interactive
-  browser-based 3D workbench.
+  Dependency-light rigid-body simulator for six-axis industrial and human-scale
+  arms with per-joint motor and drive models, implementing the two-phase
+  Proprioceptive-Visual 1/e Speed Governor (PV-Governor) combining coarse
+  end-range proprioception with egocentric stereo vision and sampled-data 1/e
+  latency governance, alongside ablation variants, classical baselines, and
+  interactive browser-based 3D workbenches.

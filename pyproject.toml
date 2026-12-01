@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "robosimu"
-version = "0.9.0"
-description = "Oracle-free visual reaching (Perceptual 1/e Governor) and a dependency-light arm simulator: kinematics, dynamics, motors, energy"
+version = "1.0.0"
+description = "Two-phase proprioceptive-visual 1/e reaching (PV-Governor) and dependency-light rigid-body arm simulator: kinematics, dynamics, motors, energy"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }

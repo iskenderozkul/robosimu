@@ -1419,8 +1419,8 @@
             <span style="font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#e8e6df;opacity:.85;margin-right:2px">Model</span>
             <select id="selController" class="hud-select">
               <option value="hdap" selected>&#304;nsan-HDA &mdash; Dinamik Yakla&#351;&#305;m (Mesafe+Aciliyet Uyarlamal&#305; &Ccedil;an-E&#287;risi + Trifazik S&#305;ralama)</option>
-              <option value="hlsl">HLSL (Bizim Modelimiz: &#304;nsans&#305; &Ccedil;an-E&#287;risi Rampa + Perspektif + 1/e.&delta;_eff)</option>
-              <option value="governor">Iskender Governor (Basamak Ba&#351;lang&#305;&#351;l&#305; k = 1 / e&middot;&delta;_eff)</option>
+              <option value="hlsl">HLSL (Varyant: &#304;nsans&#305; &Ccedil;an-E&#287;risi Rampa + Perspektif + 1/e.&delta;_eff)</option>
+              <option value="governor">Oracle 1/e Yönetici (Basamak Ba&#351;lang&#305;&#351;l&#305; k = 1 / e&middot;&delta;_eff)</option>
               <option value="pid">Klasik PID Kontrolc&uuml; (Sabit Kazan&ccedil;l&#305;)</option>
               <option value="lqr">LQR Durum Geri Besleme (Sabit Kazan&ccedil;l&#305;)</option>
               <option value="fixed">Sabit Kazan&ccedil; (P) &mdash; v = k&middot;e, Rampas&#305;z Do&#287;rudan Komut</option>
@@ -2763,8 +2763,8 @@ const SPEED_TIERS = {
 const GHOST_MODELS = [
   { id: 'pid',      short: 'PID',       label: 'Klasik PID',             color: '#b91c1c', rgba: 'rgba(185, 28, 28, 0.50)',  dash: [5, 4] },
   { id: 'hdap',     short: 'İnsan-HDA', label: 'İnsan-HDA (Dinamik)',    color: '#0f766e', rgba: 'rgba(15, 118, 110, 0.52)', dash: [6, 3] },
-  { id: 'hlsl',     short: 'HLSL',      label: 'HLSL (Bizim Modelimiz)', color: '#1d4ed8', rgba: 'rgba(29, 78, 216, 0.52)',  dash: [5, 3] },
-  { id: 'governor', short: 'Governor',  label: 'Iskender Governor',      color: '#b45309', rgba: 'rgba(180, 83, 9, 0.55)',   dash: [6, 4] },
+  { id: 'hlsl',     short: 'HLSL',      label: 'HLSL (Varyant)', color: '#1d4ed8', rgba: 'rgba(29, 78, 216, 0.52)',  dash: [5, 3] },
+  { id: 'governor', short: 'Governor',  label: 'Oracle 1/e Yönetici',      color: '#b45309', rgba: 'rgba(180, 83, 9, 0.55)',   dash: [6, 4] },
   { id: 'lqr',      short: 'LQR',       label: 'LQR Durum Geri Besleme', color: '#6d28d9', rgba: 'rgba(109, 40, 217, 0.50)', dash: [4, 3] },
   { id: 'fixed',    short: 'Sabit (P)', label: 'Sabit Kazanç (P)',       color: '#475569', rgba: 'rgba(71, 85, 105, 0.52)',  dash: [3, 3] },
   { id: 'bio',      short: 'Biyo-Pulse',label: 'Biyomimetik Pulse',      color: '#be185d', rgba: 'rgba(190, 24, 93, 0.50)',  dash: [6, 2, 2, 2] }
@@ -6704,7 +6704,7 @@ function updateKPIs() {
   const m = tr.metrics;
   const names = {
     hlsl: 'HLSL (Bizim İnsansı Modelimiz)',
-    governor: 'Iskender Governor (Basamak)',
+    governor: 'Oracle 1/e (Basamak)',
     pid: 'Klasik PID',
     lqr: 'LQR Durum Geri Besleme',
     fixed: 'Sabit Kazanç (P)',
@@ -6875,7 +6875,7 @@ function renderCompareTable() {
   const tbody = document.getElementById('tbodyCompare');
   const labels = {
     hdap: 'İnsan-HDA',
-    hlsl: 'HLSL (Bizim Modelimiz)',
+    hlsl: 'HLSL (Varyant)',
     governor: 'Governor (Basamak)',
     pid: 'PID',
     lqr: 'LQR',
@@ -10319,7 +10319,7 @@ document.getElementById('btnExportMd').addEventListener('click', () => {
     '|---|---|---|---|---|---|---|---|---|---|---|'
   ];
   const labelsLookup = {
-    hlsl: 'HLSL (Bizim Modelimiz)',
+    hlsl: 'HLSL (Varyant)',
     governor: 'Governor (Basamak)',
     pid: 'Klasik PID',
     lqr: 'LQR Durum Geri Besleme',
