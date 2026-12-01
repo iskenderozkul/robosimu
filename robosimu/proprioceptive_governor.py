@@ -1,20 +1,32 @@
-"""Proprioceptive-Visual Two-Phase 1/e Speed Governor (PV-Governor).
+"""Proprioceptive-Visual Two-Phase 1/e Speed Governor (PV-Governor v1.1.0).
 
-Master encoder-free visuomotor controller combining:
-  Phase 1 (Out-of-FOV Proprioceptive Launch):
-    When the hand lies outside the cameras' field of view, coarse end-range
-    proprioceptive tension ``psi in [-1, 1]^5`` guides a tension-release launch
-    biased by a learned coarse retinal-target-to-proximal-joint map. No joint
-    angles (rad/deg), analytic Jacobians, metric target coordinates, or true
-    delay values are exposed.
-  Phase 2 (Visual 1/e Homing with Efference-Copy Compensation):
-    Once the hand enters the binocular FOV, a smooth raised-cosine handoff
-    transitions control to a posture-indexed RBF image-Jacobian loop governed
-    by the delay-derived 1/e law with timestamped delay estimation and
-    efference-copy latency compensation.
+Master encoder-free visuomotor controller organized around a **Regional
+Somatosensory-Visual Body-Zone Schema** and a **Three-Mode Motor Decision Law**:
+
+  1. Coarse 4-bit Regional & End-Range Proprioception (``psi in [-1, 1]^5``):
+     Models biological joint-capsule / muscle-spindle tension or low-cost
+     limit potentiometers (15 symmetric bands, 25 ms spinal lag), without
+     exposing calibrated radians/degrees or analytic Jacobians.
+  2. Trunk-Optical Saccade-Invariant Coordinates:
+     Combines stereo pixel coordinates with internal neck/vestibular heading
+     ``(head_az, head_el)`` into ``(f*az, f*el, f*ln(disp/60))`` in the trunk
+     frame, eliminating gaze-shift jumps without metric world XYZ.
+  3. Three-Mode Decision Law:
+     - **Out-of-FOV Regional Launch:** Maps target trunk-optical coordinates
+       to a regional proprioceptive goal ``psi_goal`` across a 16-zone workspace
+       atlas (12 zones for six-axis), blended with proprioceptive optical
+       steering and hanging shoulder-lift clearance.
+     - **Hysteretic Confidence Blending:** Smoothly ramps visual authority
+       ``alpha`` in [0, 1] over ``blend_s`` and decays over ``decay_s`` on
+       temporary occlusion rather than resetting abruptly.
+     - **Visual 1/e Homing with Bounded Broyden & Limit-Weighted DLS:**
+       Refines ``J(psi)`` online via bounded delayed-efference-copy Broyden
+       updates, compensates ``gamma_ec = 0.55`` of visual delay, and weights
+       joint rates away from mechanical bounds under the sampled ``1/e`` law.
 """
 from __future__ import annotations
 
+import dataclasses
 import math
 from typing import Iterable
 
@@ -22,20 +34,56 @@ import numpy as np
 
 from .model import ArmModel
 from .perceptual_governor import PerceptualGovernor
-from .proprioception import EndRangeProprioceptionConfig, ProprioceptiveObservation, sense_end_range_tension
-from .stereo import StereoCameraConfig
+from .proprioception import (
+    EndRangeProprioceptionConfig,
+    ProprioceptiveObservation,
+    sense_end_range_tension,
+    tension_band_label,
+    uv_to_trunk_optical,
+)
+from .stereo import StereoCameraConfig, StereoCameraRig
+
+
+HUMAN_REGIONAL_ATLAS_DEG: list[tuple[str, list[float]]] = [
+    ("low_front", [0.0, 22.0, 55.0, -15.0, 5.0, 0.0]),
+    ("low_left", [38.0, 25.0, 60.0, -15.0, 5.0, 0.0]),
+    ("low_right", [-38.0, 25.0, 60.0, -15.0, -5.0, 0.0]),
+    ("mid_center", [0.0, 55.0, 55.0, 0.0, 10.0, 0.0]),
+    ("mid_extended", [0.0, 68.0, 22.0, 0.0, 5.0, 0.0]),
+    ("mid_left", [42.0, 52.0, 65.0, -10.0, 5.0, 0.0]),
+    ("mid_right", [-42.0, 52.0, 65.0, -10.0, -5.0, 0.0]),
+    ("retracted_mid", [0.0, 15.0, 110.0, -25.0, 5.0, 0.0]),
+    ("shelf_center", [0.0, 92.0, 45.0, -10.0, 8.0, 0.0]),
+    ("shelf_extended", [0.0, 98.0, 18.0, 5.0, 5.0, 0.0]),
+    ("shelf_left", [42.0, 92.0, 45.0, -10.0, 0.0, 0.0]),
+    ("shelf_right", [-42.0, 92.0, 45.0, -10.0, 0.0, 0.0]),
+    ("high_center", [0.0, 132.0, 28.0, -20.0, 0.0, 0.0]),
+    ("high_extended", [15.0, 118.0, 18.0, 20.0, -10.0, 0.0]),
+    ("high_left", [46.0, 128.0, 32.0, -25.0, -10.0, 0.0]),
+    ("high_right", [-46.0, 128.0, 32.0, 15.0, 5.0, 0.0]),
+]
+
+SIX_AXIS_REGIONAL_ATLAS_RAD: list[tuple[str, list[float]]] = [
+    ("center_nom", [0.0, -0.30, 0.60, 0.0, 0.60, 0.0]),
+    ("left_mid", [0.55, -0.25, 0.65, 0.0, 0.55, 0.0]),
+    ("right_mid", [-0.55, -0.25, 0.65, 0.0, 0.55, 0.0]),
+    ("high_center", [0.0, -0.65, 0.25, 0.0, 0.45, 0.0]),
+    ("high_left", [0.50, -0.60, 0.30, 0.0, 0.40, 0.0]),
+    ("high_right", [-0.50, -0.60, 0.30, 0.0, 0.40, 0.0]),
+    ("low_center", [0.0, 0.10, 0.90, 0.0, 0.70, 0.0]),
+    ("low_left", [0.50, 0.05, 0.85, 0.0, 0.65, 0.0]),
+    ("low_right", [-0.50, 0.05, 0.85, 0.0, 0.65, 0.0]),
+    ("ext_center", [0.0, -0.15, 0.20, 0.0, 0.45, 0.0]),
+    ("ext_left", [0.45, -0.15, 0.25, 0.0, 0.45, 0.0]),
+    ("ext_right", [-0.45, -0.15, 0.25, 0.0, 0.45, 0.0]),
+]
 
 
 def _derive_gaze_bias(J_center: np.ndarray) -> np.ndarray:
-    """Derive a coarse (5, 2) proximal joint bias from a learned central image Jacobian.
-
-    Because the learned image Jacobian is J = d(hand_px)/dq and retinal target offset
-    is g_t = (target_px - center_px)/f, moving the hand toward target_px aligns with +J^+.
-    """
+    """Derive a coarse (5, 2) proximal joint bias from a central image Jacobian."""
     Ju = np.asarray(J_center[:2, :5], float)
     A = Ju @ Ju.T + 1.0e3 * np.eye(2)
     B = Ju.T @ np.linalg.solve(A, np.eye(2))
-    # Normalize columns so retinal offsets in [-0.6, 0.6] yield bounded O(1) bias
     col_norms = np.maximum(np.linalg.norm(B, axis=0, keepdims=True), 1e-6)
     B = B / col_norms
     prox_mask = np.array([1.15, 1.0, 0.65, 0.20, 0.10], float)[:, None]
@@ -52,7 +100,7 @@ class ProprioceptiveVisualGovernor:
 
     def __init__(
         self,
-        anchors: Iterable[tuple[np.ndarray, np.ndarray]] | None = None,
+        anchors: Iterable[tuple] | None = None,
         L0: float | None = None,
         B_gaze: np.ndarray | None = None,
         *,
@@ -63,15 +111,20 @@ class ProprioceptiveVisualGovernor:
         c: float = 1.0 / math.e,
         nwin: int = 6,
         T: float = 0.01,
-        lam: float = 0.35,
+        lam: float = 0.45,
         eps_px: float = 0.35,
         qmax_launch: float = 1.65,
-        qmax_vis: float = 1.45,
-        g_prop: float = 3.2,
-        g_gaze: float = 0.45,
+        qmax_vis: float = 1.55,
+        g_prop: float = 2.6,
+        g_gaze: float = 0.65,
         blend_s: float = 0.10,
-        sigma_psi: float = 0.65,
-        limit_thresh: float = 0.72,
+        decay_s: float = 0.22,
+        sigma_psi: float = 0.38,
+        sigma_s: float = 0.55,
+        limit_thresh: float = 0.82,
+        vis_limit_thresh: float = 0.72,
+        broyden_gain: float = 0.0,
+        broyden_clip: float = 120.0,
         assumed_delay: float | None = None,
         delay_margin: float = 1.0,
         hold_aware: bool = True,
@@ -80,19 +133,33 @@ class ProprioceptiveVisualGovernor:
         wn: float = 10.0,
         zeta: float = 1.0,
     ):
-        self.anchors: list[tuple[np.ndarray, np.ndarray]] = [
-            (np.asarray(psi, float).copy(), np.asarray(J, float).copy())
-            for psi, J in (anchors or [])
-        ]
+        self.zones: list[tuple[np.ndarray, np.ndarray | None, np.ndarray]] = []
+        for item in (anchors or []):
+            if len(item) == 3:
+                psi_a, s_a, J_a = item
+                self.zones.append((
+                    np.asarray(psi_a, float).copy(),
+                    None if s_a is None else np.asarray(s_a, float).copy(),
+                    np.asarray(J_a, float).copy(),
+                ))
+            elif len(item) == 2:
+                psi_a, J_a = item
+                self.zones.append((
+                    np.asarray(psi_a, float).copy(),
+                    None,
+                    np.asarray(J_a, float).copy(),
+                ))
+        self.anchors = [(p, J) for p, _, J in self.zones]
+        self.has_trunk_optical = bool(self.zones) and all(s is not None for _, s, _ in self.zones)
         self.L = None if L0 is None else float(L0)
         self.B_gaze = None if B_gaze is None else np.asarray(B_gaze, float).copy()
-        if self.anchors:
-            self.psi_vis = np.mean(np.array([p for p, _ in self.anchors]), axis=0)
+        if self.zones:
+            self.psi_vis = np.mean(np.array([p for p, _, _ in self.zones]), axis=0)
         else:
             self.psi_vis = np.zeros(5)
-        if self.B_gaze is None and self.anchors:
-            mid = min(range(len(self.anchors)), key=lambda i: float(np.linalg.norm(self.anchors[i][0] - self.psi_vis)))
-            self.B_gaze = _derive_gaze_bias(self.anchors[mid][1])
+        if self.B_gaze is None and self.zones:
+            mid = min(range(len(self.zones)), key=lambda i: float(np.linalg.norm(self.zones[i][0] - self.psi_vis)))
+            self.B_gaze = _derive_gaze_bias(self.zones[mid][2])
 
         self.use_proprio = bool(use_proprio)
         self.use_gaze_bias = bool(use_gaze_bias)
@@ -108,8 +175,13 @@ class ProprioceptiveVisualGovernor:
         self.g_prop = float(g_prop)
         self.g_gaze = float(g_gaze)
         self.blend_s = max(float(blend_s), 1e-3)
+        self.decay_s = max(float(decay_s), 1e-3)
         self.sigma_psi = max(float(sigma_psi), 1e-3)
+        self.sigma_s = max(float(sigma_s), 1e-3)
         self.limit_thresh = float(limit_thresh)
+        self.vis_limit_thresh = float(vis_limit_thresh)
+        self.broyden_gain = float(broyden_gain)
+        self.broyden_clip = float(broyden_clip)
         self.assumed = assumed_delay
         self.delay_margin = float(delay_margin)
         self.hold_aware = bool(hold_aware)
@@ -124,10 +196,13 @@ class ProprioceptiveVisualGovernor:
         self.delay_hist: list[float] = []
         self.gaps: list[float] = []
         self.t_last_arr: float | None = None
-        self.t_fov_enter: float | None = None
         self.first_fov_time: float | None = None
+        self.alpha: float = 0.0
+        self.step_count: int = 0
         self.e_obs: np.ndarray | None = None
         self.t_obs: float | None = None
+        self.prev_e_broyden: np.ndarray | None = None
+        self.J_broyden_delta = np.zeros((3, 5))
         self.k_last: float = 0.0
         self.dl_last: float = 0.0
         self.last_psi = np.zeros(5)
@@ -135,21 +210,42 @@ class ProprioceptiveVisualGovernor:
         self.last_dq_neck = np.zeros(2)
         self.info: dict = {}
 
-    def _interpolate_jacobian(self, psi: np.ndarray) -> np.ndarray:
-        if not self.anchors:
+    def _interpolate_zone(self, psi: np.ndarray) -> tuple[np.ndarray | None, np.ndarray, int]:
+        if not self.zones:
             raise RuntimeError("PV-Governor requires developmental calibration anchors.")
-        if len(self.anchors) == 1:
-            return self.anchors[0][1]
-        d2 = np.array([float(np.sum((psi - a_psi) ** 2)) for a_psi, _ in self.anchors])
+        if len(self.zones) == 1:
+            return self.zones[0][1], self.zones[0][2], 0
+        d2 = np.array([float(np.sum((psi - p) ** 2)) for p, _, _ in self.zones])
+        idx = int(np.argmin(d2))
         w = np.exp(-d2 / (2.0 * self.sigma_psi ** 2))
         ws = float(np.sum(w))
         if ws <= 1e-12:
-            return self.anchors[int(np.argmin(d2))][1]
+            return self.zones[idx][1], self.zones[idx][2], idx
         w /= ws
-        J = np.zeros_like(self.anchors[0][1])
-        for wi, (_, a_J) in zip(w, self.anchors):
-            J += wi * a_J
-        return J
+        J = np.zeros_like(self.zones[0][2])
+        s_prop = np.zeros(3) if self.has_trunk_optical else None
+        for wi, (_, s_a, J_a) in zip(w, self.zones):
+            J += wi * J_a
+            if s_prop is not None and s_a is not None:
+                s_prop += wi * s_a
+        return s_prop, J, idx
+
+    def _target_regional_goal(self, s_tgt: np.ndarray) -> tuple[np.ndarray, int]:
+        """Select regional proprioceptive goal ``psi_goal`` from target optical coords."""
+        if not self.has_trunk_optical or not self.use_gaze_bias:
+            return self.psi_vis, 0
+        scale_s = np.array([1.0 / 160.0, 1.0 / 160.0, 1.0 / 120.0], float)
+        d2 = np.array([float(np.sum(((s_tgt - s_a) * scale_s) ** 2)) for _, s_a, _ in self.zones])
+        idx = int(np.argmin(d2))
+        w = np.exp(-d2 / (2.0 * self.sigma_s ** 2))
+        ws = float(np.sum(w))
+        if ws <= 1e-12:
+            return self.zones[idx][0], idx
+        w /= ws
+        psi_goal = np.zeros(5)
+        for wi, (p_a, _, _) in zip(w, self.zones):
+            psi_goal += wi * p_a
+        return psi_goal, idx
 
     def _cmd_at(self, t: float) -> np.ndarray:
         ts = self.ht
@@ -171,8 +267,9 @@ class ProprioceptiveVisualGovernor:
 
     def step_blind(self, t: float) -> np.ndarray:
         """Predict motion during saccadic blind intervals via efference copy or proprioception."""
-        if self.e_obs is not None and self.L is not None and self.t_obs is not None and self.anchors:
-            J = self._interpolate_jacobian(self.last_psi)
+        if self.e_obs is not None and self.L is not None and self.t_obs is not None and self.zones:
+            _, J_rbf, _ = self._interpolate_zone(self.last_psi)
+            J = J_rbf + self.J_broyden_delta
             dq = self._cmd_at(t - self.L) - self._cmd_at(self.t_obs - self.L)
             e = self.e_obs + J @ dq
             r = float(np.linalg.norm(e))
@@ -185,21 +282,40 @@ class ProprioceptiveVisualGovernor:
             return qd
         return self.last_qd
 
-    def _phase1_launch(self, obs: ProprioceptiveObservation) -> np.ndarray:
+    def _regional_launch(
+        self,
+        obs: ProprioceptiveObservation,
+        psi: np.ndarray,
+        s_prop: np.ndarray | None,
+        J_rbf: np.ndarray,
+        s_tgt: np.ndarray | None,
+    ) -> np.ndarray:
         if not self.use_proprio:
             return np.zeros(5)
-        w_prox = np.array([1.0, 1.35, 1.15, 0.50, 0.30], float)
-        qd_prop = -self.g_prop * (w_prox * (np.asarray(obs.proprio, float)[:5] - self.psi_vis))
-        if self.use_gaze_bias and self.B_gaze is not None:
-            u_t = 0.5 * (float(obs.target[0, 0]) + float(obs.target[1, 0]))
-            v_t = 0.5 * (float(obs.target[0, 1]) + float(obs.target[1, 1]))
-            g_t = np.clip(
-                np.array([(u_t - self.cx) / self.focal_px, (v_t - self.cy) / self.focal_px]),
-                -0.60,
-                0.60,
-            )
-            qd_prop = qd_prop + self.g_gaze * (self.B_gaze @ g_t)
-        ramp = min(1.0, max(0.25, float(obs.t_now) / 0.06))
+        w_prox = np.array([1.15, 1.35, 1.15, 0.55, 0.45], float)
+        psi_goal, _ = self._target_regional_goal(s_tgt) if (s_tgt is not None and self.use_gaze_bias) else (self.psi_vis, 0)
+        qd_prop = -self.g_prop * (w_prox * (psi - psi_goal))
+
+        if self.use_gaze_bias:
+            if self.has_trunk_optical and s_prop is not None and s_tgt is not None:
+                e_opt = s_prop - s_tgt
+                A_reg = J_rbf @ J_rbf.T + (28.0 ** 2) * np.eye(3)
+                qd_opt_dir = -1.35 * (J_rbf.T @ np.linalg.solve(A_reg, e_opt))
+                qd_prop = qd_prop + self.g_gaze * qd_opt_dir
+                # Anatomical clearance: hanging arm lifting toward mid/high target
+                if psi[1] < -0.40 and float(s_tgt[1]) > -40.0 and qd_prop[1] < 0.6:
+                    qd_prop[1] = max(qd_prop[1], 1.15)
+            elif self.B_gaze is not None:
+                u_t = 0.5 * (float(obs.target[0, 0]) + float(obs.target[1, 0]))
+                v_t = 0.5 * (float(obs.target[0, 1]) + float(obs.target[1, 1]))
+                g_t = np.clip(
+                    np.array([(u_t - self.cx) / self.focal_px, (v_t - self.cy) / self.focal_px]),
+                    -0.60,
+                    0.60,
+                )
+                qd_prop = qd_prop + 0.45 * (self.B_gaze @ g_t)
+
+        ramp = min(1.0, max(0.30, float(obs.t_now) / 0.06))
         qd_prop = qd_prop * ramp
         mx = float(np.max(np.abs(qd_prop)))
         if mx > self.qmax_launch:
@@ -217,54 +333,88 @@ class ProprioceptiveVisualGovernor:
         return out
 
     def step_obs(self, obs: ProprioceptiveObservation) -> np.ndarray:
+        self.step_count += 1
         psi = np.asarray(obs.proprio, float)[:5]
         self.last_psi = psi.copy()
         self.delay_hist.append(max(obs.delta_obs, 1e-3))
         self.delay_hist = self.delay_hist[-50:]
         dl = float(self.assumed) if self.assumed is not None else self.delay_margin * float(np.max(self.delay_hist))
 
-        if not obs.hand_in_fov or obs.retinal_error is None:
-            self.buf = []
-            self.t_fov_enter = None
-            self.t_last_arr = obs.t_now
-            qd = self._apply_limit_damping(self._phase1_launch(obs), psi)
+        dt_step = self.T
+        if self.t_last_arr is not None:
+            g = float(obs.t_now) - float(self.t_last_arr)
+            if g > 1e-4:
+                dt_step = g
+            if g > 1.5 * self.T:
+                self.buf = []
+                self.prev_e_broyden = None
+            self.gaps.append(g)
+            self.gaps = self.gaps[-200:]
+        self.t_last_arr = float(obs.t_now)
+
+        s_prop, J_rbf, active_zone = self._interpolate_zone(psi)
+        s_tgt = (
+            uv_to_trunk_optical(obs.target, obs.head_angles, (self.cx, self.cy), self.focal_px)
+            if self.has_trunk_optical else None
+        )
+        tgt_zone = self._target_regional_goal(s_tgt)[1] if (s_tgt is not None and self.use_gaze_bias) else 0
+        joint_bands = [tension_band_label(float(v)) for v in psi]
+
+        if not obs.hand_in_fov or obs.hand is None:
+            self.alpha = max(0.0, self.alpha - dt_step / self.decay_s)
+            self.prev_e_broyden = None
+            if self.alpha <= 1e-4:
+                self.buf = []
+            qd_reg = self._regional_launch(obs, psi, s_prop, J_rbf, s_tgt)
+            qd = self._apply_limit_damping(qd_reg, psi)
             self.last_qd = qd
             self.info = {
                 "phase": "proprioceptive_launch",
-                "alpha": 0.0,
+                "alpha": float(self.alpha),
                 "hand_in_fov": False,
+                "active_body_zone": int(active_zone),
+                "target_body_zone": int(tgt_zone),
+                "joint_bands": joint_bands,
                 "delta_obs": dl,
                 "delta_eff": dl,
                 "L": self.L,
             }
             return qd
 
-        if self.t_fov_enter is None:
-            self.t_fov_enter = float(obs.t_now)
-            if self.first_fov_time is None:
-                self.first_fov_time = float(obs.t_now)
-            self.buf = []
+        if self.first_fov_time is None:
+            self.first_fov_time = float(obs.t_now)
+        self.alpha = min(1.0, self.alpha + dt_step / self.blend_s)
 
-        if self.t_last_arr is not None:
-            g = float(obs.t_now) - float(self.t_last_arr)
-            if g > 1.5 * self.T:
-                self.buf = []
-            self.gaps.append(g)
-            self.gaps = self.gaps[-200:]
-        self.t_last_arr = float(obs.t_now)
+        if self.has_trunk_optical and s_tgt is not None:
+            s_hand = uv_to_trunk_optical(obs.hand, obs.head_angles, (self.cx, self.cy), self.focal_px)
+            e_raw = s_hand - s_tgt
+        else:
+            e_raw = obs.retinal_error if obs.retinal_error is not None else np.zeros(3)
 
-        e_raw = obs.retinal_error
         self.buf.append(e_raw)
         self.buf = self.buf[-self.nwin:]
         e_bar = np.mean(self.buf, axis=0)
 
-        J = self._interpolate_jacobian(psi)
         lag = self.L if self.L is not None else self.servo_tau
         hold = max(self.gaps) if (self.hold_aware and self.gaps) else self.T
 
+        # Bounded delayed-efference-copy Broyden refinement (only away from joint stops)
+        at_stop = bool(np.any(np.abs(psi) > 0.85))
+        if self.step_count % 5 == 0:
+            if not at_stop and self.prev_e_broyden is not None and self.L is not None:
+                dq_b = self._cmd_at(obs.t_cap - self.L) - self._cmd_at(obs.t_cap - self.L - 5.0 * self.T)
+                n2 = float(np.dot(dq_b, dq_b))
+                if n2 > 1e-4:
+                    J_cur = J_rbf + self.J_broyden_delta
+                    de_b = e_bar - self.prev_e_broyden
+                    self.J_broyden_delta += self.broyden_gain * np.outer(de_b - J_cur @ dq_b, dq_b) / (1e-3 + n2)
+                    self.J_broyden_delta = np.clip(self.J_broyden_delta, -self.broyden_clip, self.broyden_clip)
+            self.prev_e_broyden = None if at_stop else e_bar.copy()
+
+        J_eff = J_rbf + self.J_broyden_delta
         if self.use_efference_copy and self.L is not None:
             dq_ec = self._cmd_at(obs.t_now - self.L) - self._cmd_at(obs.t_cap - self.L)
-            e_pred = e_bar + self.gamma_ec * (J @ dq_ec)
+            e_pred = e_bar + self.gamma_ec * (J_eff @ dq_ec)
             d_eff = (1.0 - self.gamma_ec) * dl + lag + (len(self.buf) - 1) * self.T / 2.0 + hold / 2.0
         else:
             e_pred = e_bar
@@ -272,16 +422,15 @@ class ProprioceptiveVisualGovernor:
 
         k = self.c / max(d_eff, 1e-4)
         r = float(np.linalg.norm(e_pred))
-        A = J @ J.T + (self.lam ** 2) * np.eye(3)
-        qd_vis = -k * (J.T @ np.linalg.solve(A, e_pred)) if r > self.eps_px else np.zeros(5)
+        w_prox_vis = np.array([1.0, 1.0, 0.95, 0.72, 0.55], float)
+        JWJ = (J_eff * w_prox_vis) @ J_eff.T + (self.lam ** 2) * np.eye(3)
+        qd_vis = -k * w_prox_vis * (J_eff.T @ np.linalg.solve(JWJ, e_pred)) if r > self.eps_px else np.zeros(5)
         mx_v = float(np.max(np.abs(qd_vis)))
         if mx_v > self.qmax_vis:
             qd_vis *= self.qmax_vis / mx_v
 
-        u_blend = min(1.0, max(0.0, (float(obs.t_now) - self.t_fov_enter) / self.blend_s))
-        alpha = 0.5 * (1.0 - math.cos(math.pi * u_blend))
-        qd_prop = self._phase1_launch(obs) if alpha < 0.999 else np.zeros(5)
-        qd = self._apply_limit_damping((1.0 - alpha) * qd_prop + alpha * qd_vis, psi)
+        qd_prop = self._regional_launch(obs, psi, s_prop, J_rbf, s_tgt) if self.alpha < 0.999 else np.zeros(5)
+        qd = self._apply_limit_damping((1.0 - self.alpha) * qd_prop + self.alpha * qd_vis, psi)
 
         self.last_qd = qd
         self.e_obs = e_bar.copy()
@@ -289,9 +438,12 @@ class ProprioceptiveVisualGovernor:
         self.k_last = k
         self.dl_last = dl
         self.info = {
-            "phase": "visual_homing" if alpha >= 0.999 else "blending",
-            "alpha": alpha,
+            "phase": "visual_homing" if self.alpha >= 0.999 else "blending",
+            "alpha": float(self.alpha),
             "hand_in_fov": True,
+            "active_body_zone": int(active_zone),
+            "target_body_zone": int(tgt_zone),
+            "joint_bands": joint_bands,
             "k": k,
             "r_px": r,
             "delta_obs": dl,
@@ -304,51 +456,77 @@ class ProprioceptiveVisualGovernor:
 def calibrate_developmental_schema(
     model: ArmModel,
     stereo_cfg: StereoCameraConfig,
-    anchor_qs: list[np.ndarray],
+    anchor_qs: list[np.ndarray] | None = None,
     *,
     delay_s: float = 0.06,
     proprio_cfg: EndRangeProprioceptionConfig | None = None,
     seed: int = 0,
-) -> tuple[list[tuple[np.ndarray, np.ndarray]], float, np.ndarray]:
-    """Perform one-time developmental babbling across visible anchor postures.
+) -> tuple[list[tuple[np.ndarray, np.ndarray, np.ndarray]], float, np.ndarray]:
+    """Perform one-time developmental babbling across a regional workspace atlas.
 
-    Uses ``PerceptualGovernor`` (pure pixel + timestamp babbling) at each anchor
-    configuration and pairs the resulting learned image Jacobian with the
-    end-range proprioceptive signature ``psi(q)`` (zero oracle at runtime).
+    Uses encoder-free visual babbling (trunk-optical pixel coordinates +
+    timestamps) at each regional posture and pairs each learned Jacobian and
+    trunk-optical node ``s_a`` with its coarse proprioceptive signature
+    ``psi(q_a)``.
     """
     from .kinematics import end_effector_position
     from .simulator import SimConfig, simulate_reach
 
     limits = np.array([lk.limits for lk in model.links])
     pcfg = proprio_cfg or EndRangeProprioceptionConfig()
-    anchors: list[tuple[np.ndarray, np.ndarray]] = []
-    lags: list[float] = []
 
-    for idx, q_a in enumerate(anchor_qs):
-        q_arr = np.asarray(q_a, float)
-        pg = PerceptualGovernor()
-        cfg = SimConfig(
-            duration=3.0,
-            delay=delay_s,
-            noise=0.0,
-            eps=0.004,
-            max_qd=1.8,
-            max_qdd=6.0,
-            stereo=stereo_cfg,
-            zero_oracle=True,
-            neck=False,
-            enforce_fov=False,
-            seed=seed + idx,
+    if anchor_qs is None:
+        if "human" in model.name.lower():
+            q_list = [np.clip(np.deg2rad(deg), limits[:, 0], limits[:, 1]) for _, deg in HUMAN_REGIONAL_ATLAS_DEG]
+        else:
+            q_list = [np.clip(np.asarray(q_r, float), limits[:, 0], limits[:, 1]) for _, q_r in SIX_AXIS_REGIONAL_ATLAS_RAD]
+    else:
+        q_list = [np.clip(np.asarray(q_a, float), limits[:, 0], limits[:, 1]) for q_a in anchor_qs]
+
+    # Measure physical servo lag L0 via PerceptualGovernor on the central anchor
+    mid_q = q_list[min(3, len(q_list) - 1)]
+    pg_lag = PerceptualGovernor()
+    p_mid = end_effector_position(model, mid_q)
+    st_mid = dataclasses.replace(stereo_cfg, look_at=tuple(p_mid), pixel_noise_px=0.0, disparity_noise_px=0.0)
+    simulate_reach(
+        model, mid_q, p_mid, pg_lag,
+        SimConfig(duration=2.5, delay=delay_s, noise=0.0, eps=0.004, max_qd=1.8, max_qdd=6.0,
+                  stereo=st_mid, zero_oracle=True, neck=False, enforce_fov=False, seed=seed),
+    )
+    L0 = float(pg_lag.L) if pg_lag.L is not None else 0.05
+
+    cx = 0.5 * float(stereo_cfg.image_width)
+    cy = 0.5 * float(stereo_cfg.image_height)
+    f_px = float(stereo_cfg.focal_px)
+
+    zones: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []
+    for q_a in q_list:
+        p_a = end_effector_position(model, q_a)
+        st_a = dataclasses.replace(stereo_cfg, look_at=tuple(p_a), pixel_noise_px=0.0, disparity_noise_px=0.0)
+        rig_a = StereoCameraRig(st_a)
+        fwd_b = rig_a.R_cam_to_base[:, 2]
+        head_a = (
+            float(math.atan2(fwd_b[1], fwd_b[0])),
+            float(math.asin(float(np.clip(fwd_b[2], -1.0, 1.0)))),
         )
-        p_a = end_effector_position(model, q_arr)
-        simulate_reach(model, q_arr, p_a, pg, cfg)
-        psi_a = sense_end_range_tension(q_arr, limits, pcfg, rng=None, n_dof=5)
-        anchors.append((psi_a, pg.J.copy()))
-        if pg.L is not None:
-            lags.append(float(pg.L))
+        obs0 = rig_a.observe(p_a, p_a)
+        uv0 = np.array([obs0.uv_left_gripper, obs0.uv_right_gripper], float)
+        s_a = uv_to_trunk_optical(uv0, head_a, (cx, cy), f_px)
+        psi_a = sense_end_range_tension(q_a, limits, pcfg, rng=None, n_dof=5)
+        J_a = np.zeros((3, 5))
+        for j in range(5):
+            # Choose motor pulse direction purely from coarse end-range tension (no encoder limits)
+            cmd_pulse = -0.05 if float(psi_a[j]) > 0.75 else 0.05
+            q_b = q_a.copy()
+            q_b[j] = float(np.clip(q_b[j] + cmd_pulse, limits[j, 0], limits[j, 1]))
+            p_b = end_effector_position(model, q_b)
+            obs_b = rig_a.observe(p_b, p_a)
+            uv_b = np.array([obs_b.uv_left_gripper, obs_b.uv_right_gripper], float)
+            s_b = uv_to_trunk_optical(uv_b, head_a, (cx, cy), f_px)
+            J_a[:, j] = (s_b - s_a) / cmd_pulse
+        zones.append((psi_a, s_a, J_a))
 
-    L0 = float(np.median(lags)) if lags else 0.05
-    psi_vis = np.mean(np.array([p for p, _ in anchors]), axis=0)
-    mid = min(range(len(anchors)), key=lambda i: float(np.linalg.norm(anchors[i][0] - psi_vis)))
-    B_gaze = _derive_gaze_bias(anchors[mid][1])
-    return anchors, L0, B_gaze
+    psi_vis = np.mean(np.array([p for p, _, _ in zones]), axis=0)
+    mid = min(range(len(zones)), key=lambda i: float(np.linalg.norm(zones[i][0] - psi_vis)))
+    B_gaze = _derive_gaze_bias(zones[mid][2])
+    return zones, L0, B_gaze

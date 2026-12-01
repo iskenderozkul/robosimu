@@ -24,7 +24,7 @@ from robosimu.stereo import StereoCameraConfig  # noqa: E402
 
 def test_proprioceptive_packet_firewall():
     names = set(ProprioceptiveObservation.__dataclass_fields__)
-    assert names == {"t_cap", "t_arr", "t_now", "hand", "target", "hand_in_fov", "proprio"}
+    assert names == {"t_cap", "t_arr", "t_now", "hand", "target", "hand_in_fov", "proprio", "head_angles"}
     pvg = ProprioceptiveVisualGovernor()
     assert not hasattr(pvg, "set_delay")
     assert getattr(pvg, "zero_oracle", False) is True
@@ -94,3 +94,73 @@ def test_out_of_fov_acquisition_and_visual_only_stall():
     )
     assert res_pg.metrics["fov_acquired"] is False
     assert res_pg.error[-1] * 1000.0 > 100.0
+
+
+def test_multi_region_hard_targets_from_hanging():
+    hm = load_model("models/human_arm.json")
+    pos = load_postures("models/human_arm.json")
+    st_base = StereoCameraConfig(
+        baseline_m=0.064, focal_px=520.0,
+        cam_pos=(-0.10, 0.0, 1.12), look_at=(0.35, 0.0, 0.85),
+        pixel_noise_px=0.25, disparity_noise_px=0.25,
+    )
+    # 16-zone regional atlas calibration (anchor_qs=None uses HUMAN_REGIONAL_ATLAS_DEG)
+    zones, L0, B_gaze = calibrate_developmental_schema(hm, st_base)
+    assert len(zones) == 16
+
+    regions = [
+        ("desk_front", [0.45, 0.12, 0.88]),
+        ("shelf_high", [0.52, 0.15, 1.22]),
+        ("overhead_left", [0.24, 0.48, 1.38]),
+        ("low_pick", [0.42, 0.08, 0.52]),
+    ]
+    q0 = np.deg2rad(pos["hanging_natural"])
+    for _, tgt_xyz in regions:
+        tgt = np.array(tgt_xyz, float)
+        st_tgt = StereoCameraConfig(
+            baseline_m=0.064, focal_px=520.0,
+            cam_pos=(-0.10, 0.0, 1.12), look_at=tuple(tgt),
+            pixel_noise_px=0.25, disparity_noise_px=0.25,
+        )
+        pvg = ProprioceptiveVisualGovernor(anchors=zones, L0=L0, B_gaze=B_gaze)
+        res = simulate_reach(
+            hm, q0, tgt, pvg,
+            SimConfig(duration=4.5, delay=0.06, noise=0.0, eps=0.005, max_qd=1.8, max_qdd=6.0,
+                      stereo=st_tgt, zero_oracle=True, neck=False, enforce_fov=True, seed=0),
+        )
+        assert res.metrics["fov_acquired"] is True
+        assert res.error[-1] * 1000.0 <= 5.0
+
+    # Single-centroid ablation (use_gaze_bias=False) fails on overhead_left
+    st_ov = StereoCameraConfig(
+        baseline_m=0.064, focal_px=520.0,
+        cam_pos=(-0.10, 0.0, 1.12), look_at=(0.24, 0.48, 1.38),
+        pixel_noise_px=0.25, disparity_noise_px=0.25,
+    )
+    pvg_single = ProprioceptiveVisualGovernor(anchors=zones, L0=L0, B_gaze=B_gaze, use_gaze_bias=False)
+    res_single = simulate_reach(
+        hm, q0, np.array([0.24, 0.48, 1.38]), pvg_single,
+        SimConfig(duration=4.5, delay=0.06, noise=0.0, eps=0.005, max_qd=1.8, max_qdd=6.0,
+                  stereo=st_ov, zero_oracle=True, neck=False, enforce_fov=True, seed=0),
+    )
+    assert res_single.error[-1] * 1000.0 > 100.0
+
+
+def test_strict_no_encoder_regional_firewall():
+    """Verify mid-range ambiguity and coarse 4-bit quantization (no metric angle sensing)."""
+    limits = np.array([[-1.0, 1.0]] * 5)
+    cfg = EndRangeProprioceptionConfig()
+    # Inside the central 40% span ([-0.12, +0.12]), output must collapse to <= 1 band step (no fine angle resolution)
+    q_grid = np.linspace(-0.12, 0.12, 25)
+    vals = np.array([sense_end_range_tension(np.full(5, qv), limits, cfg)[0] for qv in q_grid])
+    assert len(np.unique(vals)) <= 2
+    assert np.max(np.abs(vals)) <= 2.0 / 15.0 + 1e-9
+    # Full workspace produces at most 17 discrete bands (4-bit symmetric quantization + boundary saturation)
+    q_full = np.linspace(-1.0, 1.0, 201)
+    full_vals = np.array([sense_end_range_tension(np.full(5, qv), limits, cfg)[0] for qv in q_full])
+    assert len(np.unique(full_vals)) <= 17
+    # Verify band labeler works without numeric outputs
+    from robosimu.proprioception import tension_band_label
+    assert tension_band_label(-0.9) == "LIMIT-"
+    assert tension_band_label(0.0) == "NEUTRAL"
+    assert tension_band_label(0.9) == "LIMIT+"

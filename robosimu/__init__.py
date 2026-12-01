@@ -9,11 +9,16 @@ from .ik import inverse_kinematics
 from .controllers import (AdaptiveCartesian, BroydenCartesian, FixedCartesian,
                           GovernorCartesian, LqrCartesian, PidCartesian,
                           SmithCartesian, make_controller)
-from .proprioception import EndRangeProprioceptionConfig, ProprioceptiveObservation, sense_end_range_tension
-from .proprioceptive_governor import ProprioceptiveVisualGovernor, calibrate_developmental_schema
+from .proprioception import EndRangeProprioceptionConfig, ProprioceptiveObservation, sense_end_range_tension, uv_to_trunk_optical
+from .proprioceptive_governor import (
+    HUMAN_REGIONAL_ATLAS_DEG,
+    ProprioceptiveVisualGovernor,
+    SIX_AXIS_REGIONAL_ATLAS_RAD,
+    calibrate_developmental_schema,
+)
 from .simulator import SimConfig, ReachResult, simulate_reach
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 __all__ = [
     "ArmModel", "Link", "MotorSpec", "load_model", "model_from_dict", "validate_data",

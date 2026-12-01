@@ -9,6 +9,7 @@ metric distances, or true loop delays.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -16,14 +17,32 @@ import numpy as np
 
 @dataclass(frozen=True)
 class EndRangeProprioceptionConfig:
-    """Parameters of the coarse end-range proprioceptive tension sensor."""
+    """Parameters of the coarse regional & end-range proprioceptive tension sensor."""
 
     deadzone: float = 0.20      # normalized half-width of low-sensitivity mid-range
-    mid_slope: float = 0.35     # weak residual linear sensitivity inside mid-range (0 = pure deadzone)
-    power: float = 2.0          # nonlinear tension growth toward mechanical limits
+    mid_slope: float = 0.25     # weak residual regional drift inside mid-range (0 = pure deadzone)
+    power: float = 2.0          # quadratic tension growth toward mechanical limits
     noise_std: float = 0.04     # analog measurement noise std in normalized units [-1, 1]
-    quant_bits: int = 4         # coarse ADC resolution (4-bit => 15 symmetric levels)
+    quant_bits: int = 4         # coarse ADC resolution (4-bit => 15 symmetric bands)
     proprio_delay_s: float = 0.025  # spinal/cortical proprioceptive latency cap (s)
+
+
+def tension_band_label(val: float) -> str:
+    """Map coarse normalized tension ``val in [-1, 1]`` to a non-metric regional band."""
+    v = float(val)
+    if v <= -0.80:
+        return "LIMIT-"
+    if v <= -0.45:
+        return "HIGH-"
+    if v <= -0.10:
+        return "LOW-"
+    if v < 0.10:
+        return "NEUTRAL"
+    if v < 0.45:
+        return "LOW+"
+    if v < 0.80:
+        return "HIGH+"
+    return "LIMIT+"
 
 
 def sense_end_range_tension(
@@ -74,6 +93,7 @@ class ProprioceptiveObservation:
     target: np.ndarray          # (2, 2) [[u_L, v_L], [u_R, v_R]]
     hand_in_fov: bool
     proprio: np.ndarray         # (5,) normalized coarse end-range tension in [-1, 1]
+    head_angles: tuple[float, float] = (0.0, 0.0)  # (head_az_rad, head_el_rad) in trunk frame
 
     @property
     def delta_obs(self) -> float:
@@ -91,3 +111,42 @@ class ProprioceptiveObservation:
         dv = 0.5 * (h[0, 1] + h[1, 1]) - 0.5 * (t[0, 1] + t[1, 1])
         dd = (h[0, 0] - h[1, 0]) - (t[0, 0] - t[1, 0])
         return np.array([du, dv, dd], float)
+
+
+def uv_to_trunk_optical(
+    uv_pair: np.ndarray,
+    head_angles: tuple[float, float] = (0.0, 0.0),
+    img_center: tuple[float, float] = (320.0, 240.0),
+    focal_px: float = 520.0,
+) -> np.ndarray:
+    """Map stereo pixel pair + internal neck orientation to trunk-optical coords.
+
+    Returns ``(f * azimuth, f * elevation, f * ln(disp / 60))`` in the trunk frame,
+    removing saccadic/head-pose frame jumps without exposing metric world XYZ.
+    """
+    uv = np.asarray(uv_pair, float)
+    uC = 0.5 * (float(uv[0, 0]) + float(uv[1, 0]))
+    vC = 0.5 * (float(uv[0, 1]) + float(uv[1, 1]))
+    disp = max(1.5, float(uv[0, 0]) - float(uv[1, 0]))
+
+    az_h, el_h = float(head_angles[0]), float(head_angles[1])
+    ce = math.cos(el_h)
+    fwd = np.array([ce * math.cos(az_h), ce * math.sin(az_h), math.sin(el_h)], float)
+    up_w = np.array([0.0, 0.0, 1.0], float)
+    if abs(float(np.dot(fwd, up_w))) > 0.98:
+        up_w = np.array([0.0, 1.0, 0.0], float)
+    right = np.cross(fwd, up_w)
+    rn = float(np.linalg.norm(right))
+    right = np.array([0.0, -1.0, 0.0], float) if rn < 1e-9 else right / rn
+    down = np.cross(fwd, right)
+
+    f = max(float(focal_px), 1.0)
+    rc = np.array([(uC - float(img_center[0])) / f, (vC - float(img_center[1])) / f, 1.0], float)
+    rc /= float(np.linalg.norm(rc))
+    b = rc[0] * right + rc[1] * down + rc[2] * fwd
+    b /= max(float(np.linalg.norm(b)), 1e-9)
+
+    az = math.atan2(float(b[1]), float(b[0]))
+    el = math.asin(float(np.clip(b[2], -1.0, 1.0)))
+    zeta = f * math.log(disp / 60.0)
+    return np.array([f * az, f * el, zeta], float)

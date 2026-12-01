@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>İnsansı Stereo Perspektif ve Tekillik Laboratuvarı — robosimu v1.0.1 (PV-Governor)</title>
+<title>İnsansı Stereo Perspektif ve Tekillik Laboratuvarı — robosimu v1.1.0 (PV-Governor)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1653,7 +1653,7 @@
     <button class="btn pw-restore on" id="pwRestoreSide" data-target="pwSideview" title="Yandan görünüşü göster/gizle">Yandan</button>
     <button class="btn" id="btnSaveSettings" title="Tüm ayarları bu tarayıcıya kaydet">&#128190; Kaydet</button>
     <button class="btn" id="btnDefaultSettings" title="Tüm ayarları varsayılana döndür ve kaydı sil">&#8634; Varsayılanlar</button>
-    <span class="qw-ver-badge" id="hdrVersionBadge" title="robosimu çalışma tezgâhı sürümü ve tarihi">v1.0.1 · 2026-12-01</span>
+    <span class="qw-ver-badge" id="hdrVersionBadge" title="robosimu çalışma tezgâhı sürümü ve tarihi">v1.1.0 · 2026-12-01</span>
   </div>
 </header>
 <div class="concept-drawer" id="conceptDrawer" aria-label="Akademik Kavram ve Okuma Rehberi">
@@ -4116,7 +4116,8 @@ function runSimulationForController(ctrlName, singMode, opts) {
   try {
   const dt = 0.01;
   const sp = state.speed;
-  const duration = sp.dur;
+  const e0Init = norm3(sub3(state.target, forwardKinematics(Q0, state.links, 0.0).ee));
+  const duration = Math.max(sp.dur, e0Init > 0.78 ? Math.min(4.2, 1.2 + 2.2 * e0Init / Math.max(sp.vmax, 0.25)) : sp.dur);
   const N = Math.round(duration / dt);
   // Vision is never faster than the visual pipeline, whatever the urgency tier:
   // human visuomotor corrections need ~100-150 ms (Saunders & Knill 2005).
@@ -4132,7 +4133,7 @@ function runSimulationForController(ctrlName, singMode, opts) {
   let tauPrev = [0, 0, 0, 0, 0, 0];
   const target = state.target.slice();
   const waistYaw0 = 0.0;
-  const goalWaistYaw = ((opts && opts.disableWaistSync) || ctrlName === 'pg' || ctrlName === 'pvg') ? 0.0 : computeTargetWaistYaw(target, state.links);
+  let goalWaistYaw = ((opts && opts.disableWaistSync) || ctrlName === 'pg' || ctrlName === 'pvg') ? 0.0 : computeTargetWaistYaw(target, state.links);
   let waistYaw = waistYaw0;
   let waistYawVel = 0.0;
   const fkInit = forwardKinematics(q, state.links, waistYaw);
@@ -4175,8 +4176,10 @@ function runSimulationForController(ctrlName, singMode, opts) {
     return [uG - uT, vG - vT, 150.0 * Math.log(Math.max(oG.sizePx, 1e-3) / Math.max(oT.sizePx, 1e-3) / pgR0)];
   };
 
-  // ---- Two-Phase Proprioceptive-Visual 1/e Governor (pvg): Proposed Master Model ----
-  const pvgPropCfg = { deadzone: 0.20, midSlope: 0.35, power: 2.0, noiseStd: 0.04, quantBits: 4 };
+  // ---- Regional Proprioceptive-Visual 1/e Governor (pvg v1.1.0): Proposed Master Model ----
+  // Zero encoders: coarse 4-bit regional potentiometer / end-range stretch cues only
+  const pvgPropCfg = { deadzone: 0.20, midSlope: 0.25, power: 2.0, noiseStd: 0.04, quantBits: 4 };
+  const pvgBandLabel = (v) => v <= -0.80 ? 'LIMIT-' : v <= -0.45 ? 'HIGH-' : v <= -0.10 ? 'LOW-' : v < 0.10 ? 'NEUTRAL' : v < 0.45 ? 'LOW+' : v < 0.80 ? 'HIGH+' : 'LIMIT+';
   const senseEndRangeTensionJS = (qArr, withNoise) => {
     const out = [0, 0, 0, 0, 0];
     const halfLevels = (1 << pvgPropCfg.quantBits) - 1;
@@ -4195,67 +4198,154 @@ function runSimulationForController(ctrlName, singMode, opts) {
     }
     return out;
   };
-  const deriveGazeBiasJS = (Jc) => {
-    // B_gaze = +Ju^+ masked to proximal joints (target_px - center_px alignment)
-    const A = [[1e3, 0], [0, 1e3]];
-    for (let j = 0; j < 5; j++) {
-      A[0][0] += Jc[0][j] * Jc[0][j]; A[0][1] += Jc[0][j] * Jc[1][j];
-      A[1][0] += Jc[1][j] * Jc[0][j]; A[1][1] += Jc[1][j] * Jc[1][j];
-    }
-    const det = Math.max(A[0][0] * A[1][1] - A[0][1] * A[1][0], 1e-9);
-    const invA = [[A[1][1] / det, -A[0][1] / det], [-A[1][0] / det, A[0][0] / det]];
-    const B = [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0]];
-    let n0 = 0, n1 = 0;
-    for (let j = 0; j < 5; j++) {
-      B[j][0] = Jc[0][j] * invA[0][0] + Jc[1][j] * invA[1][0];
-      B[j][1] = Jc[0][j] * invA[0][1] + Jc[1][j] * invA[1][1];
-      n0 += B[j][0] * B[j][0]; n1 += B[j][1] * B[j][1];
-    }
-    n0 = Math.max(Math.sqrt(n0), 1e-6); n1 = Math.max(Math.sqrt(n1), 1e-6);
-    const mask = [1.15, 1.0, 0.65, 0.20, 0.10];
-    for (let j = 0; j < 5; j++) { B[j][0] = mask[j] * B[j][0] / n0; B[j][1] = mask[j] * B[j][1] / n1; }
-    return B;
+  const obsToTrunkOpticalPvg = (obs, headYawEff, headPitchEff, monoFlag, useLeftFlag, sizeScale) => {
+    const cy = Math.cos(headPitchEff), sy = Math.sin(headPitchEff);
+    const cx = Math.cos(headYawEff), sx = Math.sin(headYawEff);
+    const fwdTr = [cy * cx, -cy * sx, sy];
+    let rightTr = cross3(fwdTr, [0, 0, 1]);
+    const rnTr = norm3(rightTr);
+    rightTr = rnTr < 1e-6 ? [0, -1, 0] : scale3(rightTr, 1 / rnTr);
+    const downTr = cross3(fwdTr, rightTr);
+    const f = Math.max(state.focalPx, 1.0), cxImg = 0.5 * state.imgW, cyImg = 0.5 * state.imgH;
+    const uUse = monoFlag ? (useLeftFlag ? obs.uL : obs.uR) : obs.uC;
+    const vUse = monoFlag ? (useLeftFlag ? obs.vL : obs.vR) : obs.vC;
+    let rx = (uUse - cxImg) / f, ry = (vUse - cyImg) / f, rz = 1.0;
+    const rNorm = Math.hypot(rx, ry, rz); rx /= rNorm; ry /= rNorm; rz /= rNorm;
+    let bx = rx * rightTr[0] + ry * downTr[0] + rz * fwdTr[0];
+    let by = rx * rightTr[1] + ry * downTr[1] + rz * fwdTr[1];
+    let bz = rx * rightTr[2] + ry * downTr[2] + rz * fwdTr[2];
+    const bn = Math.max(Math.hypot(bx, by, bz), 1e-9);
+    bx /= bn; by /= bn; bz /= bn;
+    const az = Math.atan2(by, bx);
+    const el = Math.asin(Math.max(-1, Math.min(1, bz)));
+    const zeta = monoFlag
+      ? 180.0 * Math.log(Math.max(obs.sizePx, 2.0) / (60.0 * Math.max(sizeScale, 0.1)))
+      : f * Math.log(Math.max(obs.disp, 1.5) / 60.0);
+    return { s: [f * az, f * el, zeta], rayTr: [bx, by, bz] };
   };
+  const PVG_ZONES_DEG = [
+    { name: 'low_front', deg: [0, 22, 55, -15, 5, 0] },
+    { name: 'low_left', deg: [38, 25, 60, -15, 5, 0] },
+    { name: 'low_right', deg: [-38, 25, 60, -15, -5, 0] },
+    { name: 'mid_center', deg: [0, 55, 55, 0, 10, 0] },
+    { name: 'mid_extended', deg: [0, 68, 22, 0, 5, 0] },
+    { name: 'mid_left', deg: [42, 52, 65, -10, 5, 0] },
+    { name: 'mid_right', deg: [-42, 52, 65, -10, -5, 0] },
+    { name: 'retracted_mid', deg: [0, 15, 110, -25, 5, 0] },
+    { name: 'shelf_center', deg: [0, 92, 45, -10, 8, 0] },
+    { name: 'shelf_extended', deg: [0, 98, 18, 5, 5, 0] },
+    { name: 'shelf_left', deg: [42, 92, 45, -10, 0, 0] },
+    { name: 'shelf_right', deg: [-42, 92, 45, -10, 0, 0] },
+    { name: 'high_center', deg: [0, 132, 28, -20, 0, 0] },
+    { name: 'high_extended', deg: [15, 118, 18, 20, -10, 0] },
+    { name: 'high_left', deg: [46, 128, 32, -25, -10, 0] },
+    { name: 'high_right', deg: [-46, 128, 32, 15, 5, 0] }
+  ];
   let pvgAnchors = null;
   let pvgPsiVis = [0, 0, 0, 0, 0];
-  let pvgBgaze = null;
+  let pvgAlpha = 0.0;
   const pvgBuf = [];
   const pvgEff = [];
   let pvgQcmd = Q0.slice();
-  let pvgFovEnterT = null;
   const qHist = [];
+  const pvgHeadEffHist = [];
+  const lookAtHist = [];
   if (ctrlName === 'pvg') {
-    const aKeys = ['ready_desk', 'low_table_pick', 'cross_body_rest', 'axial_pronation_reach'].filter(k => POSTURES[k]);
-    const anchList = aKeys.length ? aKeys.map(k => POSTURES[k].map(d => d * DEG)) : [Q0.slice()];
+    const savedLook = state.lookAt ? state.lookAt.slice() : target.slice();
+    const savedGy = state.gazeYaw, savedGp = state.gazePitch;
     pvgAnchors = [];
-    const oT0 = projectStereoAndLooming(target, state.targetRealM, 0, 0, 0, 0.0);
-    for (const qA of anchList) {
+    for (const zDef of PVG_ZONES_DEG) {
+      const qA = zDef.deg.map((d, j) => {
+        if (state.locked[j]) return Q0[j];
+        const lims = state.links[j].limits_deg;
+        return clampN(d * DEG, lims[0] * DEG, lims[1] * DEG);
+      });
+      const pA = forwardKinematics(qA, state.links, 0.0).ee;
+      resetGazeToTarget(pA, 0.0);
+      const oA = projectStereoAndLooming(pA, state.gripperRealM, 0, 0, 0, 0.0);
+      const sA = obsToTrunkOpticalPvg(oA, state.gazeYaw, state.gazePitch, pgMono, pgLeft, 1.0).s;
+      const psiA = senseEndRangeTensionJS(qA, false);
       const Ja = [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]];
-      const oA = projectStereoAndLooming(forwardKinematics(qA, state.links, 0.0).ee, state.gripperRealM, 0, 0, 0, 0.0);
-      const eA = pgRet(oA, oT0);
       for (let j = 0; j < 5; j++) {
         if (state.locked[j]) continue;
-        const qB = qA.slice(); qB[j] += 0.06;
+        const cmdPulse = psiA[j] > 0.75 ? -0.06 : 0.06;
+        const lims = state.links[j].limits_deg;
+        const qB = qA.slice();
+        qB[j] = clampN(qA[j] + cmdPulse, lims[0] * DEG, lims[1] * DEG);
         const oB = projectStereoAndLooming(forwardKinematics(qB, state.links, 0.0).ee, state.gripperRealM, 0, 0, 0, 0.0);
-        const eB = pgRet(oB, oT0);
-        for (let r = 0; r < 3; r++) Ja[r][j] = (eB[r] - eA[r]) / 0.06;
+        const sB = obsToTrunkOpticalPvg(oB, state.gazeYaw, state.gazePitch, pgMono, pgLeft, 1.0).s;
+        for (let r = 0; r < 3; r++) Ja[r][j] = (sB[r] - sA[r]) / cmdPulse;
       }
-      const psiA = senseEndRangeTensionJS(qA, false);
-      pvgAnchors.push({ psi: psiA, J: Ja });
-      for (let j = 0; j < 5; j++) pvgPsiVis[j] += psiA[j] / anchList.length;
+      pvgAnchors.push({ name: zDef.name, psi: psiA, s: sA, J: Ja });
+      for (let j = 0; j < 5; j++) pvgPsiVis[j] += psiA[j] / PVG_ZONES_DEG.length;
     }
-    let bestIdx = 0, bestD = 1e9;
-    pvgAnchors.forEach((a, idx) => {
-      let d2 = 0; for (let j = 0; j < 5; j++) d2 += (a.psi[j] - pvgPsiVis[j]) ** 2;
-      if (d2 < bestD) { bestD = d2; bestIdx = idx; }
-    });
-    pvgBgaze = deriveGazeBiasJS(pvgAnchors[bestIdx].J);
+    resetGazeToTarget(target, 0.0);
+    if (!(opts && opts.disableWaistSync)) {
+      const oTi = projectStereoAndLooming(target, state.targetRealM, state.noisePx, 0, 0, 0.0);
+      const sTi = obsToTrunkOpticalPvg(oTi, state.gazeYaw, state.gazePitch, pgMono, pgLeft, 1.0 / Math.max(pgR0, 1e-4)).s;
+      const az0 = sTi[0] / Math.max(state.focalPx, 1.0);
+      const el0 = sTi[1] / Math.max(state.focalPx, 1.0);
+      const disp0 = oTi.disp;
+      const extFar = el0 > -0.35 ? clampN((58.0 - disp0) / 12.0, 0.0, 1.0) : 0.0;
+      if (az0 < -0.20) goalWaistYaw = clampN(0.85 * (az0 + 0.14) - 0.25 * extFar, -56 * DEG, 56 * DEG);
+      else if (extFar > 0.10 && Math.abs(az0) < 0.40) goalWaistYaw = clampN(-0.68 * extFar + 0.30 * az0, -46 * DEG, 20 * DEG);
+      else if (az0 > 0.50) goalWaistYaw = clampN(0.55 * (az0 - 0.38), 0.0, 42 * DEG);
+    }
+    state.lookAt = savedLook;
+    state.gazeYaw = savedGy;
+    state.gazePitch = savedGp;
+    resetGazeToTarget(target, waistYaw);
   }
+  const pvgInterpZone = (psi) => {
+    let bestIdx = 0, bestD2 = 1e12, wSum = 0;
+    const w = new Array(pvgAnchors.length);
+    const sig2 = 2.0 * 0.38 * 0.38;
+    for (let i = 0; i < pvgAnchors.length; i++) {
+      let d2 = 0;
+      for (let j = 0; j < 5; j++) { const d = psi[j] - pvgAnchors[i].psi[j]; d2 += d * d; }
+      if (d2 < bestD2) { bestD2 = d2; bestIdx = i; }
+      w[i] = Math.exp(-d2 / sig2);
+      wSum += w[i];
+    }
+    const J = [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]];
+    const sProp = [0, 0, 0];
+    if (wSum <= 1e-12) {
+      return { sProp: pvgAnchors[bestIdx].s.slice(), J: pvgAnchors[bestIdx].J, zoneIdx: bestIdx, minD: Math.sqrt(bestD2) };
+    }
+    for (let i = 0; i < pvgAnchors.length; i++) {
+      const wi = w[i] / wSum;
+      for (let r = 0; r < 3; r++) {
+        sProp[r] += wi * pvgAnchors[i].s[r];
+        for (let j = 0; j < 5; j++) J[r][j] += wi * pvgAnchors[i].J[r][j];
+      }
+    }
+    return { sProp, J, zoneIdx: bestIdx, minD: Math.sqrt(bestD2) };
+  };
+  const pvgSelectTargetZone = (sTgt) => {
+    let bestIdx = 0, bestD2 = 1e12, wSum = 0;
+    const w = new Array(pvgAnchors.length);
+    const sig2 = 2.0 * 0.55 * 0.55;
+    for (let i = 0; i < pvgAnchors.length; i++) {
+      const sa = pvgAnchors[i].s;
+      const d0 = (sTgt[0] - sa[0]) / 160.0, d1 = (sTgt[1] - sa[1]) / 160.0, d2s = (sTgt[2] - sa[2]) / 120.0;
+      const d2 = d0 * d0 + d1 * d1 + d2s * d2s;
+      if (d2 < bestD2) { bestD2 = d2; bestIdx = i; }
+      w[i] = Math.exp(-d2 / sig2);
+      wSum += w[i];
+    }
+    if (wSum <= 1e-12) return { psiGoal: pvgAnchors[bestIdx].psi.slice(), zoneIdx: bestIdx };
+    const psiGoal = [0, 0, 0, 0, 0];
+    for (let i = 0; i < pvgAnchors.length; i++) {
+      const wi = w[i] / wSum;
+      for (let j = 0; j < 5; j++) psiGoal[j] += wi * pvgAnchors[i].psi[j];
+    }
+    return { psiGoal, zoneIdx: bestIdx };
+  };
   const pvgInitSnap = pvgAnchors ? {
     psiVis: pvgPsiVis.slice(),
     anchorCount: pvgAnchors.length,
-    anchorPsis: pvgAnchors.map(a => a.psi.slice()),
-    bGaze: pvgBgaze ? pvgBgaze.map(r => r.slice()) : null
+    zoneNames: pvgAnchors.map(a => a.name),
+    goalWaistYawDeg: +(goalWaistYaw * 180 / Math.PI).toFixed(2)
   } : null;
 
   let pgJ = null;
@@ -4323,12 +4413,48 @@ function runSimulationForController(ctrlName, singMode, opts) {
     let prevGazeModeSnap = state.gazeAuto ? state.gazeAuto.mode : 'target';
     const rTrueNow = norm3(sub3(target, pNow));
     const pRemTrue = Math.min(1.0, rTrueNow / e0Norm);
-    const neckOff = neckParallaxOffsetAt(t, vMode, rTrueNow);
+    const neckOff = neckParallaxOffsetAt(t, vMode, (ctrlName === 'pvg' || ctrlName === 'pg') ? 0.5 : rTrueNow);
     const neckY = neckOff[0], neckZ = neckOff[1];
     neckBuffer.push([neckY, neckZ, waistYaw]);
     const neckDel = neckBuffer[Math.max(0, neckBuffer.length - 1 - lagSteps)];
     const neckYDel = neckDel[0], neckZDel = neckDel[1], waistDel = neckDel[2];
-    if (state.gazeMode === 'auto') {
+    if (ctrlName === 'pvg' && pvgAnchors) {
+      const propLagG = Math.min(lagSteps, Math.round(0.025 / dt));
+      const qPropG = qHist[Math.max(0, qHist.length - 1 - propLagG)] || q;
+      const psiG = senseEndRangeTensionJS(qPropG, true);
+      const sPropG = pvgInterpZone(psiG).sProp;
+      const fG = Math.max(state.focalPx, 1.0);
+      const azG = sPropG[0] / fG, elG = sPropG[1] / fG;
+      const ceG = Math.cos(elG);
+      const bTr = [ceG * Math.cos(azG), ceG * Math.sin(azG), Math.sin(elG)];
+      const cwG = Math.cos(waistYaw), swG = Math.sin(waistYaw);
+      const bW = [cwG * bTr[0] - swG * bTr[1], swG * bTr[0] + cwG * bTr[1], bTr[2]];
+      const camBg = getCameraBasis(state.headSwayOffset + neckY, neckZ, waistYaw);
+      const pHandEst = add3(camBg.origin, scale3(bW, 0.65));
+      const dT = sub3(target, camBg.origin);
+      const nT = Math.max(norm3(dT), 1e-9);
+      const cosA = Math.max(-1, Math.min(1, dot3(bW, dT) / nT));
+      const angEst = Math.acos(cosA) * 180.0 / Math.PI;
+      let lookPt;
+      if (state.gazeMode === 'auto') {
+        const wTgt = angEst < 38.0 ? 0.62 : 0.85;
+        lookPt = add3(scale3(target, wTgt), scale3(pHandEst, 1.0 - wTgt));
+        gazeLabel = 'mid';
+      } else if (state.gazeMode === 'hand') {
+        lookPt = pHandEst;
+        gazeLabel = 'hand';
+      } else if (state.gazeMode === 'mid') {
+        lookPt = scale3(add3(pHandEst, target), 0.5);
+        gazeLabel = 'mid';
+      } else {
+        lookPt = target;
+        gazeLabel = 'target';
+      }
+      state.gazeAuto.currentLook = lookPt.slice();
+      updateGazeState(dt, lookPt, waistYaw);
+      pvgHeadEffHist.push([state.gazeYaw, state.gazePitch]);
+      lookAtHist.push(state.lookAt.slice());
+    } else if (state.gazeMode === 'auto') {
       const camB = getCameraBasis(state.headSwayOffset + neckY, neckZ, waistYaw);
       const o = camB.origin;
       const dH = sub3(pNow, o), dT = sub3(target, o);
@@ -4363,8 +4489,13 @@ function runSimulationForController(ctrlName, singMode, opts) {
     }
     const pDelayed = posBuffer[posBuffer.length - 1 - lagSteps];
     // Observe delayed gripper and target in Left & Right eyes + perspective size
+    const savedLookStep = state.lookAt;
+    if (ctrlName === 'pvg' && lookAtHist.length > 0) {
+      state.lookAt = lookAtHist[Math.max(0, lookAtHist.length - 1 - lagSteps)];
+    }
     const obsG = projectStereoAndLooming(pDelayed, state.gripperRealM, state.noisePx, neckYDel, neckZDel, waistDel);
     const obsT = projectStereoAndLooming(target, state.targetRealM, state.noisePx, neckYDel, neckZDel, waistDel);
+    state.lookAt = savedLookStep;
     // Live (undelayed) projection for viewport rendering
     const liveG = projectStereoAndLooming(pNow, state.gripperRealM, 0, neckY + state.headSwayOffset, neckZ, waistYaw);
     const liveT = projectStereoAndLooming(target, state.targetRealM, 0, neckY + state.headSwayOffset, neckZ, waistYaw);
@@ -4576,7 +4707,17 @@ function runSimulationForController(ctrlName, singMode, opts) {
     prevErr = eMeas.slice();
     // Synchronized waist (central column) rotation coupled with arm transport speed & progress
     const waistYawStep = waistYaw;
-    if (Math.abs(goalWaistYaw - waistYaw0) > 1e-4 && r > eps) {
+    if (ctrlName === 'pvg') {
+      if (Math.abs(goalWaistYaw - waistYaw0) > 1e-4) {
+        const uTime = clampN((step + 1) * dt / Math.max(0.45, 0.55 * duration), 0.0, 1.0);
+        const sSync = uTime * uTime * (3.0 - 2.0 * uTime);
+        const desWaist = waistYaw0 + (goalWaistYaw - waistYaw0) * sSync;
+        waistYawVel = clampN((desWaist - waistYaw) / Math.max(dt * 4.0, 0.04), -1.60, 1.60);
+        waistYaw = clampN(waistYaw + waistYawVel * dt, -58 * DEG, 58 * DEG);
+      } else {
+        waistYawVel = 0.0;
+      }
+    } else if (Math.abs(goalWaistYaw - waistYaw0) > 1e-4 && r > eps) {
       const uProg = clampN(1.0 - (r / e0Norm), 0.0, 1.0);
       const uTime = clampN((step + 1) * dt / Math.max(0.42, 0.65 * duration), 0.0, 1.0);
       const uSync = clampN(0.55 * uProg + 0.45 * uTime, 0.0, 1.0);
@@ -4739,57 +4880,48 @@ function runSimulationForController(ctrlName, singMode, opts) {
       const psi = senseEndRangeTensionJS(qPropDel, true);
       stepPvgPsi = psi.slice();
       const handInFov = stepInFov;
-      // Phase-1 tension-release + gaze-biased launch
+      const headDel = pvgHeadEffHist[Math.max(0, pvgHeadEffHist.length - 1 - lagSteps)] || [state.gazeYaw, state.gazePitch];
+      const sTgt = obsToTrunkOpticalPvg(obsT, headDel[0], headDel[1], pgMono, pgLeft, 1.0 / Math.max(pgR0, 1e-4)).s;
+      const zoneRes = pvgInterpZone(psi);
+      const sProp = zoneRes.sProp, J = zoneRes.J, minAnchD = zoneRes.minD, activeZoneIdx = zoneRes.zoneIdx;
+      const tgtRes = pvgSelectTargetZone(sTgt);
+      const psiGoal = tgtRes.psiGoal, tgtZoneIdx = tgtRes.zoneIdx;
+      pvgAlpha = !handInFov
+        ? Math.max(0.0, pvgAlpha - dt / 0.22)
+        : Math.min(1.0, pvgAlpha + dt / 0.10);
+      if (!handInFov && pvgAlpha <= 1e-4) pvgBuf.length = 0;
+
       const computeLaunch = () => {
-        const wProx = [1.0, 1.35, 1.15, 0.50, 0.30];
-        const uT = pgMono ? (pgLeft ? obsT.uL : obsT.uR) : obsT.uC;
-        const vT = pgMono ? (pgLeft ? obsT.vL : obsT.vR) : obsT.vC;
-        const gt0 = Math.max(-0.6, Math.min(0.6, (uT - 0.5 * state.imgW) / Math.max(state.focalPx, 1)));
-        const gt1 = Math.max(-0.6, Math.min(0.6, (vT - 0.5 * state.imgH) / Math.max(state.focalPx, 1)));
-        const ramp = Math.min(1.0, Math.max(0.25, t / 0.06));
+        const wProx = [1.15, 1.35, 1.15, 0.55, 0.45];
         const qL = [0, 0, 0, 0, 0, 0];
-        let mxL = 0;
+        const eOpt = [sProp[0] - sTgt[0], sProp[1] - sTgt[1], sProp[2] - sTgt[2]];
+        const Aopt = [[784.0, 0, 0], [0, 784.0, 0], [0, 0, 784.0]];
+        for (let a1 = 0; a1 < 3; a1++) for (let b1 = 0; b1 < 3; b1++) for (let j = 0; j < 5; j++) Aopt[a1][b1] += J[a1][j] * J[b1][j];
+        const yOpt = solve3x3(Aopt, eOpt);
+        const ramp = Math.min(1.0, Math.max(0.30, t / 0.06));
         for (let j = 0; j < 5; j++) {
           if (state.locked[j]) continue;
-          const gz = pvgBgaze ? (pvgBgaze[j][0] * gt0 + pvgBgaze[j][1] * gt1) : 0;
-          qL[j] = ramp * (-3.2 * wProx[j] * (psi[j] - pvgPsiVis[j]) + 0.45 * gz);
-          mxL = Math.max(mxL, Math.abs(qL[j]));
+          const qdOpt = -1.35 * (J[0][j] * yOpt[0] + J[1][j] * yOpt[1] + J[2][j] * yOpt[2]);
+          qL[j] = -2.6 * wProx[j] * (psi[j] - psiGoal[j]) + 0.65 * qdOpt;
         }
+        if (!state.locked[1] && psi[1] < -0.40 && sTgt[1] > -40.0 && qL[1] < 0.6) {
+          qL[1] = Math.max(qL[1], 1.15);
+        }
+        let mxL = 0;
+        for (let j = 0; j < 5; j++) { qL[j] *= ramp; mxL = Math.max(mxL, Math.abs(qL[j])); }
         if (mxL > 1.65) for (let j = 0; j < 5; j++) qL[j] *= 1.65 / mxL;
         return qL;
       };
-      let alpha = 0.0;
+
       let kPvgDbg = 0.0, dEffDbg = 0.0, rPxDbg = null, eBarDbg = null, ePredDbg = null;
-      let minAnchD = 1e9;
-      for (const a of pvgAnchors) {
-        let s = 0; for (let j = 0; j < 5; j++) s += (psi[j] - a.psi[j]) ** 2;
-        if (Math.sqrt(s) < minAnchD) minAnchD = Math.sqrt(s);
-      }
       const qVis = [0, 0, 0, 0, 0, 0];
       pvgEff.push(pvgQcmd.slice());
-      if (!handInFov) {
-        pvgFovEnterT = null;
-        pvgBuf.length = 0;
-      } else {
-        if (pvgFovEnterT === null) { pvgFovEnterT = t; pvgBuf.length = 0; }
-        const uBl = Math.min(1.0, Math.max(0.0, (t - pvgFovEnterT) / 0.10));
-        alpha = 0.5 * (1.0 - Math.cos(Math.PI * uBl));
-        // RBF Jacobian interpolation over coarse proprioceptive signature
-        const wRbf = pvgAnchors.map(a => {
-          let d2 = 0; for (let j = 0; j < 5; j++) d2 += (psi[j] - a.psi[j]) ** 2;
-          return Math.exp(-d2 / (2.0 * 0.65 * 0.65));
-        });
-        const wSum = Math.max(1e-12, wRbf.reduce((a, b) => a + b, 0));
-        const J = [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]];
-        pvgAnchors.forEach((a, idx) => {
-          const wi = wRbf[idx] / wSum;
-          for (let r = 0; r < 3; r++) for (let j = 0; j < 5; j++) J[r][j] += wi * a.J[r][j];
-        });
-        pvgBuf.push(pgRet(obsG, obsT));
+      if (handInFov) {
+        const sHand = obsToTrunkOpticalPvg(obsG, headDel[0], headDel[1], pgMono, pgLeft, 1.0).s;
+        pvgBuf.push([sHand[0] - sTgt[0], sHand[1] - sTgt[1], sHand[2] - sTgt[2]]);
         if (pvgBuf.length > 6) pvgBuf.shift();
         const eBar = [0, 0, 0];
         for (const v of pvgBuf) { eBar[0] += v[0] / pvgBuf.length; eBar[1] += v[1] / pvgBuf.length; eBar[2] += v[2] / pvgBuf.length; }
-        // Efference-copy latency compensation
         const iNow = pvgEff.length - 1;
         const iLag = Math.max(0, iNow - lagSteps);
         const iLnow = Math.max(0, iNow - Math.min(lagSteps, 5));
@@ -4804,22 +4936,23 @@ function runSimulationForController(ctrlName, singMode, opts) {
         const rPx = Math.hypot(ePred[0], ePred[1], ePred[2]);
         kPvgDbg = kPvg; dEffDbg = dEff; rPxDbg = rPx;
         eBarDbg = eBar.slice(); ePredDbg = ePred.slice();
-        const A = [[0.1225, 0, 0], [0, 0.1225, 0], [0, 0, 0.1225]];
-        for (let a1 = 0; a1 < 3; a1++) for (let b1 = 0; b1 < 3; b1++) for (let j = 0; j < 5; j++) A[a1][b1] += J[a1][j] * J[b1][j];
+        const wProxVis = [1.0, 1.0, 0.95, 0.72, 0.55];
+        const A = [[0.2025, 0, 0], [0, 0.2025, 0], [0, 0, 0.2025]];
+        for (let a1 = 0; a1 < 3; a1++) for (let b1 = 0; b1 < 3; b1++) for (let j = 0; j < 5; j++) A[a1][b1] += J[a1][j] * wProxVis[j] * J[b1][j];
         const y = rPx > 0.35 ? solve3x3(A, ePred) : [0, 0, 0];
         let mxV = 0;
         for (let j = 0; j < 5; j++) {
-          qVis[j] = state.locked[j] ? 0 : -kPvg * (J[0][j] * y[0] + J[1][j] * y[1] + J[2][j] * y[2]);
+          qVis[j] = state.locked[j] ? 0 : -kPvg * wProxVis[j] * (J[0][j] * y[0] + J[1][j] * y[1] + J[2][j] * y[2]);
           mxV = Math.max(mxV, Math.abs(qVis[j]));
         }
-        const vCap = Math.min(sp.maxQd, 1.45);
+        const vCap = Math.min(sp.maxQd, 1.55);
         if (mxV > vCap) for (let j = 0; j < 5; j++) qVis[j] *= vCap / mxV;
       }
-      const qLaunch = alpha < 0.999 ? computeLaunch() : [0, 0, 0, 0, 0, 0];
+      const qLaunch = pvgAlpha < 0.999 ? computeLaunch() : [0, 0, 0, 0, 0, 0];
       for (let j = 0; j < 5; j++) {
-        let qdj = (1.0 - alpha) * qLaunch[j] + alpha * qVis[j];
-        if (Math.abs(psi[j]) > 0.72 && psi[j] * qdj > 0) {
-          const frac = (Math.abs(psi[j]) - 0.72) / 0.28;
+        let qdj = (1.0 - pvgAlpha) * qLaunch[j] + pvgAlpha * qVis[j];
+        if (Math.abs(psi[j]) > 0.82 && psi[j] * qdj > 0) {
+          const frac = (Math.abs(psi[j]) - 0.82) / 0.18;
           qdj *= Math.max(0.05, 1.0 - frac * frac);
         }
         qdCmd[j] = state.locked[j] ? 0 : qdj;
@@ -4827,14 +4960,20 @@ function runSimulationForController(ctrlName, singMode, opts) {
       }
       qdCmd[5] = 0;
       vCmd = [0, 0, 0];
-      state.__pvgPhase = !handInFov ? 'PHASE1' : (alpha < 0.99 ? 'BLEND' : 'PHASE2');
+      const phaseName = !handInFov ? 'PHASE1_REGIONAL' : (pvgAlpha < 0.99 ? 'BLEND' : 'PHASE2_VISUAL');
+      state.__pvgPhase = phaseName;
       stepPvgDiag = {
-        alpha: +alpha.toFixed(4),
+        decision_mode: phaseName,
+        body_zone: pvgAnchors[activeZoneIdx].name,
+        target_zone: pvgAnchors[tgtZoneIdx].name,
+        joint_bands: psi.map(pvgBandLabel),
+        alpha: +pvgAlpha.toFixed(4),
         k: +kPvgDbg.toFixed(4),
         d_eff_s: +dEffDbg.toFixed(4),
         r_px: rPxDbg === null ? null : +rPxDbg.toFixed(3),
         e_bar_px: eBarDbg ? eBarDbg.map(x => +x.toFixed(3)) : null,
         e_pred_px: ePredDbg ? ePredDbg.map(x => +x.toFixed(3)) : null,
+        wy_cmd_deg: +(waistYaw * 180 / Math.PI).toFixed(2),
         min_anchor_dist: +(minAnchD < 1e8 ? minAnchD : 0).toFixed(4)
       };
     }
@@ -8088,7 +8227,7 @@ function buildDiagnosticBundle(activeTraj) {
   }
   return {
     meta: {
-      workbench_version: '1.0.1',
+      workbench_version: '1.1.0',
       build_date: '2026-12-01',
       language: document.documentElement.lang || 'tr',
       captured_at_iso: new Date().toISOString(),
@@ -8137,7 +8276,7 @@ function downloadDiagnosticLog(bundle) {
   window.__lastDiagBundle = b;
   updateDiagBtnBadge(b);
   const ts = new Date().toISOString().replace(/[-:]/g, '').replace(/\..+/, '').replace('T', '_');
-  const name = `robosimu_diag_v1.0.1_${b.meta.active_controller}_${ts}.json`;
+  const name = `robosimu_diag_v1.1.0_${b.meta.active_controller}_${ts}.json`;
   const blob = new Blob([JSON.stringify(b, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);

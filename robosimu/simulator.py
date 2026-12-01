@@ -219,10 +219,16 @@ def simulate_reach(model: ArmModel, q0, target, controller, cfg: SimConfig | Non
                             np.array([obs_st.uv_left_gripper, obs_st.uv_right_gripper], float)
                             if in_view else None
                         )
+                        fwd_b = stereo_rig.R_cam_to_base[:, 2]
+                        head_angles = (
+                            float(np.arctan2(fwd_b[1], fwd_b[0])),
+                            float(np.arcsin(np.clip(fwd_b[2], -1.0, 1.0))),
+                        )
                         pkt_p = ProprioceptiveObservation(
                             t_cap=t_cap, t_arr=t, t_now=t,
                             hand=hand_px, target=tgt_px,
                             hand_in_fov=in_view, proprio=psi,
+                            head_angles=head_angles,
                         )
                         controller.step_obs(pkt_p)
                         qd_direct = np.asarray(controller.last_qd, float)

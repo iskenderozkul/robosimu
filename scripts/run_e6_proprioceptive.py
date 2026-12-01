@@ -104,13 +104,15 @@ def _build_hm_ctrl(key: str, cal: dict):
 
 
 def _run_hm_cell(job):
-    kind, tag, pname, dl, npix, duration_s, ck, cal = job
+    kind, tag, pname, dl, npix, duration_s, ck, cal = job[:8]
+    target_xyz = job[8] if len(job) > 8 else (0.45, 0.12, 0.88)
+    look_at_xyz = job[9] if len(job) > 9 else (0.35, 0.0, 0.85)
     hm = load_model(str(ROOT / "models" / "human_arm.json"))
     pos = load_postures(str(ROOT / "models" / "human_arm.json"))
     q0 = np.deg2rad(pos[pname])
-    target_hm = np.array([0.45, 0.12, 0.88])
+    target_hm = np.array(target_xyz, float)
     st_cell = StereoCameraConfig(
-        baseline_m=0.064, focal_px=520.0, cam_pos=(-0.10, 0.0, 1.12), look_at=(0.35, 0.0, 0.85),
+        baseline_m=0.064, focal_px=520.0, cam_pos=(-0.10, 0.0, 1.12), look_at=tuple(look_at_xyz),
         pixel_noise_px=npix, disparity_noise_px=npix,
     )
     seed_rows = []
@@ -184,9 +186,8 @@ def main() -> None:
                               look_at=(0.35, 0.0, 0.85), pixel_noise_px=0.25, disparity_noise_px=0.25)
     pcfg_nom = EndRangeProprioceptionConfig()
     pcfg_3bit = EndRangeProprioceptionConfig(deadzone=0.25, mid_slope=0.0, power=2.0, noise_std=0.10, quant_bits=3)
-    anchor_qs = [np.deg2rad(pos[k]) for k in ("ready_desk", "low_table_pick", "cross_body_rest", "axial_pronation_reach")]
-    anchors_nom, L0_hm, B_gaze_hm = calibrate_developmental_schema(hm, h_st, anchor_qs, proprio_cfg=pcfg_nom)
-    anchors_3b, _, B_gaze_3b = calibrate_developmental_schema(hm, h_st, anchor_qs, proprio_cfg=pcfg_3bit)
+    anchors_nom, L0_hm, B_gaze_hm = calibrate_developmental_schema(hm, h_st, proprio_cfg=pcfg_nom)
+    anchors_3b, _, B_gaze_3b = calibrate_developmental_schema(hm, h_st, proprio_cfg=pcfg_3bit)
     target_hm = np.array([0.45, 0.12, 0.88])
     pg_hm_cal = PerceptualGovernor()
     simulate_reach(hm, np.deg2rad(pos["ready_desk"]), target_hm, pg_hm_cal,
@@ -202,18 +203,14 @@ def main() -> None:
     Q0_6 = np.array([0.0, -0.3, 0.6, 0.0, 0.6, 0.0])
     P0_6 = end_effector_position(m6, Q0_6)
     st6 = StereoCameraConfig(pixel_noise_px=0.25, disparity_noise_px=0.35)
-    anch6, L6, B6 = calibrate_developmental_schema(
-        m6, st6,
-        [Q0_6, Q0_6 + np.array([0.05, -0.05, 0.05, 0.0, 0.0, 0.0]), Q0_6 + np.array([-0.05, 0.05, -0.05, 0.0, 0.0, 0.0])],
-        proprio_cfg=pcfg_nom,
-    )
+    anch6, L6, B6 = calibrate_developmental_schema(m6, st6, proprio_cfg=pcfg_nom)
     pg6_cal = PerceptualGovernor()
     simulate_reach(m6, Q0_6, P0_6, pg6_cal,
                    SimConfig(duration=3.0, delay=0.06, noise=0.0, eps=0.004, stereo=st6, zero_oracle=True, neck=False))
     cal_6 = {"anchors": anch6, "L": L6, "B": B6, "J_pg": pg6_cal.J.copy(), "L_pg": float(pg6_cal.L)}
 
     hm_jobs = []
-    e6a_map, e6c_map, e6b_map = {}, {}, {}
+    e6a_map, e6c_map, e6d_map, e6b_map = {}, {}, {}, {}
     hm_idx = 0
     for pname, dl, npix in (
         ("hanging_natural", 0.06, 0.25),
@@ -236,6 +233,15 @@ def main() -> None:
                 e6c_map[hm_idx] = (sc_name, dl, ck, r_prev)
             else:
                 hm_jobs.append((hm_idx, ("e6c", sc_name, "retracted_compact", dl, npix, dur, ck, cal_hm)))
+            hm_idx += 1
+    for reg_name, tgt_xyz in (
+        ("desk_front", (0.45, 0.12, 0.88)),
+        ("shelf_high", (0.52, 0.15, 1.22)),
+        ("overhead_left", (0.24, 0.48, 1.38)),
+        ("low_pick", (0.42, 0.08, 0.52)),
+    ):
+        for ck in ("pvg", "pvg_no_gaze", "pg"):
+            hm_jobs.append((hm_idx, ("e6d", reg_name, "hanging_natural", 0.06, 0.25, 4.5, ck, cal_hm, tgt_xyz, tgt_xyz)))
             hm_idx += 1
 
     six_jobs = []
@@ -262,6 +268,10 @@ def main() -> None:
                     e6a_map[idx] = {"posture": pname, "delay_s": dl, "controller": ck, **agg}
                     tf = f"{agg['time_to_fov_s_mean']:.2f}" if agg["time_to_fov_s_mean"] is not None else "—"
                     print(f"E6a {pname:16s} d={int(dl*1000):3d}ms {ck:15s}: fov={agg['fov_acquired']}/10 T_fov={tf} settled={agg['settled']}/10 Ts={agg['settling_time_s_mean']:.2f} OS={agg['overshoot_pct_mean']:.2f}% ef={agg['final_error_mm_mean']:.2f}mm", flush=True)
+                elif kind == "e6d":
+                    e6d_map[idx] = {"region": tag, "delay_s": dl, "controller": ck, **agg}
+                    tf = f"{agg['time_to_fov_s_mean']:.2f}" if agg["time_to_fov_s_mean"] is not None else "—"
+                    print(f"E6d {tag:14s} {ck:12s}: fov={agg['fov_acquired']}/10 T_fov={tf} settled={agg['settled']}/10 Ts={agg['settling_time_s_mean']:.2f} OS={agg['overshoot_pct_mean']:.2f}% ef={agg['final_error_mm_mean']:.2f}mm", flush=True)
                 else:
                     e6c_map[idx] = (tag, dl, ck, agg)
             else:
@@ -271,6 +281,7 @@ def main() -> None:
                 print(f"E6b d={int(dl*1000):3d}ms {ck:12s}: settled={agg['settled']}/24 Ts={agg['settling_time_s_mean']:.2f}s maxOS={agg['overshoot_pct_max']:.2f}% ef={agg['final_error_mm_mean']:.2f}mm", flush=True)
     e6a_rows = [e6a_map[i] for i in sorted(e6a_map)]
     e6c_raw = [e6c_map[i] for i in sorted(e6c_map)]
+    e6d_rows = [e6d_map[i] for i in sorted(e6d_map)]
     e6b_rows = [e6b_map[i] for i in sorted(e6b_map)]
 
     # Compute paired permutation p-values for E6c vs pvg
@@ -337,7 +348,7 @@ def main() -> None:
         "alpha_pvg": alpha_trace,
     }
 
-    payload = {"e6a": e6a_rows, "e6b": e6b_rows, "e6c": e6c_rows, "trace_hanging": trace}
+    payload = {"e6a": e6a_rows, "e6b": e6b_rows, "e6c": e6c_rows, "e6d": e6d_rows, "trace_hanging": trace}
     (out_dir / "e6_proprioceptive_benchmark.json").write_text(json.dumps(payload, indent=1), encoding="utf-8")
 
     md = [
@@ -357,6 +368,10 @@ def main() -> None:
     for r in e6c_rows:
         pp = f"{r['p_perm_vs_pvg']:.4f}" if r["p_perm_vs_pvg"] is not None else "—"
         md.append(f"| {r['scenario']} | {r['controller']} | {r['settled']}/10 | {r['settling_time_s_mean']:.2f}±{r['settling_time_s_sd']:.2f} | {r['overshoot_pct_mean']:.2f} | {r['final_error_mm_mean']:.2f} | {pp} |")
+    md += ["", "## E6d: Multi-Region 3D Workspace Sector Benchmark (hanging_natural, 60 ms, 10 seeds)", "| Region | Controller | FOV | T_FOV (s) | Settled | Ts (s) | OS (%) | e_f (mm) |", "|---|---|---:|---:|---:|---:|---:|---:|"]
+    for r in e6d_rows:
+        tf = f"{r['time_to_fov_s_mean']:.2f}" if r["time_to_fov_s_mean"] is not None else "—"
+        md.append(f"| {r['region']} | {r['controller']} | {r['fov_acquired']}/10 | {tf} | {r['settled']}/10 | {r['settling_time_s_mean']:.2f} | {r['overshoot_pct_mean']:.2f} | {r['final_error_mm_mean']:.2f} |")
     (out_dir / "e6_proprioceptive_benchmark.md").write_text("\n".join(md), encoding="utf-8")
     print("Saved reports/E6/e6_proprioceptive_benchmark.{json,md}", flush=True)
 
