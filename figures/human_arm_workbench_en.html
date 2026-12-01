@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Human-like Stereo Perspective &amp; Singularity Laboratory — robosimu v1.1.0 (PV-Governor)</title>
+<title>Human-like Stereo Perspective &amp; Singularity Laboratory — robosimu v1.2.0 (PV-Governor)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1653,7 +1653,7 @@
     <button class="btn pw-restore on" id="pwRestoreSide" data-target="pwSideview" title="Show/hide side view">Side</button>
     <button class="btn" id="btnSaveSettings" title="Save all settings to this browser">&#128190; Save</button>
     <button class="btn" id="btnDefaultSettings" title="Reset all settings to default and delete the saved copy">&#8634; Defaults</button>
-    <span class="qw-ver-badge" id="hdrVersionBadge" title="robosimu workbench build &amp; revision">v1.1.0 · 2026-12-01</span>
+    <span class="qw-ver-badge" id="hdrVersionBadge" title="robosimu workbench build &amp; revision">v1.2.0 · 2026-12-01</span>
   </div>
 </header>
 <div class="concept-drawer" id="conceptDrawer" aria-label="Academic Concept and Reading Guide">
@@ -2006,6 +2006,15 @@
           <option value="mono_left">Left Eye Only Open + Slow Neck–Eye Parallax (Right Closed)</option>
           <option value="mono_right">Right Eye Only Open + Slow Neck–Eye Parallax (Left Closed)</option>
           <option value="mono_static">Left Eye Only, FIXED Head — NO Neck Parallax (Size Illusion Test)</option>
+        </select>
+      </div>
+      <div class="ctrl-group">
+        <label>Commercial Stereo Lens (1/2.8&quot; CMOS, 640&times;480)</label>
+        <select id="selLensPreset">
+          <option value="6mm" selected>6 mm — 58&deg;&times;45&deg; Human Central Overlap (f = 580 px)</option>
+          <option value="4mm">4 mm — 79&deg;&times;63&deg; Wide Peripheral (f = 390 px)</option>
+          <option value="8mm">8 mm — 44&deg;&times;34&deg; Central Macular (f = 795 px)</option>
+          <option value="2.8mm">2.8 mm — 103&deg;&times;85&deg; Ultra-Wide (f = 255 px)</option>
         </select>
       </div>
       <div class="ctrl-group">
@@ -4240,7 +4249,10 @@ function runSimulationForController(ctrlName, singMode, opts) {
     { name: 'high_center', deg: [0, 132, 28, -20, 0, 0] },
     { name: 'high_extended', deg: [15, 118, 18, 20, -10, 0] },
     { name: 'high_left', deg: [46, 128, 32, -25, -10, 0] },
-    { name: 'high_right', deg: [-46, 128, 32, 15, 5, 0] }
+    { name: 'high_right', deg: [-46, 128, 32, 15, 5, 0] },
+    { name: 'close_front', deg: [0, 82, 130, -35, 8, 0] },
+    { name: 'close_left', deg: [35, 82, 130, -35, 5, 0] },
+    { name: 'close_right', deg: [-35, 82, 130, -35, 5, 0] }
   ];
   let pvgAnchors = null;
   let pvgPsiVis = [0, 0, 0, 0, 0];
@@ -4288,7 +4300,7 @@ function runSimulationForController(ctrlName, singMode, opts) {
       const el0 = sTi[1] / Math.max(state.focalPx, 1.0);
       const disp0 = oTi.disp;
       const extFar = el0 > -0.35 ? clampN((58.0 - disp0) / 12.0, 0.0, 1.0) : 0.0;
-      if (az0 < -0.20) goalWaistYaw = clampN(0.85 * (az0 + 0.14) - 0.25 * extFar, -56 * DEG, 56 * DEG);
+      if (az0 < -0.20) goalWaistYaw = clampN(0.95 * (az0 + 0.05) - 0.30 * extFar, -56 * DEG, 56 * DEG);
       else if (extFar > 0.10 && Math.abs(az0) < 0.40) goalWaistYaw = clampN(-0.68 * extFar + 0.30 * az0, -46 * DEG, 20 * DEG);
       else if (az0 > 0.50) goalWaistYaw = clampN(0.55 * (az0 - 0.38), 0.0, 42 * DEG);
     }
@@ -4439,7 +4451,7 @@ function runSimulationForController(ctrlName, singMode, opts) {
       const angEst = Math.acos(cosA) * 180.0 / Math.PI;
       let lookPt;
       if (state.gazeMode === 'auto') {
-        const wTgt = angEst < 38.0 ? 0.62 : 0.85;
+        const wTgt = (t > 1.2 && pvgAlpha < 0.05) ? 0.42 : (angEst < 38.0 ? 0.62 : 0.85);
         lookPt = add3(scale3(target, wTgt), scale3(pHandEst, 1.0 - wTgt));
         gazeLabel = 'mid';
       } else if (state.gazeMode === 'hand') {
@@ -4918,10 +4930,19 @@ function runSimulationForController(ctrlName, singMode, opts) {
         return qL;
       };
 
-      let kPvgDbg = 0.0, dEffDbg = 0.0, rPxDbg = null, eBarDbg = null, ePredDbg = null;
+      let kPvgDbg = 0.0, dEffDbg = 0.0, rPxDbg = null, eBarDbg = null, ePredDbg = null, foveaW = 1.0, defocusB = 0.0;
       const qVis = [0, 0, 0, 0, 0, 0];
       pvgEff.push(pvgQcmd.slice());
       if (handInFov) {
+        const uGvis = pgMono ? (pgLeft ? obsG.uL : obsG.uR) : obsG.uC;
+        const vGvis = pgMono ? (pgLeft ? obsG.vL : obsG.vR) : obsG.vC;
+        const eccDeg = Math.atan2(Math.hypot(uGvis - 0.5 * state.imgW, vGvis - 0.5 * state.imgH), Math.max(state.focalPx, 1)) * 180.0 / Math.PI;
+        if (eccDeg > 15.0) {
+          const ex = Math.min(1.0, (eccDeg - 15.0) / 30.0);
+          foveaW = Math.max(0.25, 1.0 - 0.75 * ex * ex);
+        }
+        defocusB = clampN(Math.abs(obsG.disp - obsT.disp) / Math.max(state.focalPx * state.baseline * 1.5, 1.0), 0.0, 1.0);
+        const blurGain = (0.55 + 0.45 * foveaW) * (1.0 - 0.20 * defocusB);
         const sHand = obsToTrunkOpticalPvg(obsG, headDel[0], headDel[1], pgMono, pgLeft, 1.0).s;
         pvgBuf.push([sHand[0] - sTgt[0], sHand[1] - sTgt[1], sHand[2] - sTgt[2]]);
         if (pvgBuf.length > 6) pvgBuf.shift();
@@ -4938,7 +4959,7 @@ function runSimulationForController(ctrlName, singMode, opts) {
           ePred[r] += 0.55 * corr;
         }
         const dEff = 0.45 * retroDelay + 0.05 + (pvgBuf.length - 1) * dt / 2 + dt / 2;
-        const kPvg = (1.0 / Math.E) / dEff;
+        const kPvg = blurGain * ((1.0 / Math.E) / dEff);
         const rPx = Math.hypot(ePred[0], ePred[1], ePred[2]);
         kPvgDbg = kPvg; dEffDbg = dEff; rPxDbg = rPx;
         eBarDbg = eBar.slice(); ePredDbg = ePred.slice();
@@ -4980,6 +5001,8 @@ function runSimulationForController(ctrlName, singMode, opts) {
         e_bar_px: eBarDbg ? eBarDbg.map(x => +x.toFixed(3)) : null,
         e_pred_px: ePredDbg ? ePredDbg.map(x => +x.toFixed(3)) : null,
         wy_cmd_deg: +(waistYaw * 180 / Math.PI).toFixed(2),
+        foveal_acuity: +foveaW.toFixed(3),
+        defocus_blur: +defocusB.toFixed(3),
         min_anchor_dist: +(minAnchD < 1e8 ? minAnchD : 0).toFixed(4)
       };
     }
@@ -6994,10 +7017,33 @@ function drawEyeViewport(canvasId, isLeft, idx) {
     ctx.restore();
   }
 
-  // ========== 9. Vinyet (periferal karartma — odak dışı hissi) ==========
-  const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.32, W / 2, H / 2, Math.min(W, H) * 0.72);
+  // ========== 9. Foveal 15° Ring, Depth-from-Defocus Halo & Peripheral Blur ==========
+  const rFov15 = fPx * Math.tan(15.0 * DEG);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(201, 164, 106, 0.24)';
+  ctx.lineWidth = 1.0;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.arc(CX, CY, rFov15, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  const pHandProj = proj(fk.ee);
+  const pTgtProj = proj(state.target);
+  if (pHandProj && pTgtProj) {
+    const defoc = clampN(Math.abs(1.0 / Math.max(pHandProj.z, 0.14) - 1.0 / Math.max(pTgtProj.z, 0.14)) / 1.5, 0.0, 1.0);
+    if (defoc > 0.10) {
+      ctx.strokeStyle = `rgba(224, 160, 74, ${(0.30 * defoc).toFixed(2)})`;
+      ctx.lineWidth = 4.0 * defoc;
+      ctx.beginPath();
+      ctx.arc(pHandProj.x, pHandProj.y, 10 + 18 * defoc, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+  const vg = ctx.createRadialGradient(CX, CY, Math.min(rFov15 * 0.95, Math.min(W, H) * 0.34), CX, CY, Math.min(W, H) * 0.74);
   vg.addColorStop(0, 'rgba(0, 0, 0, 0)');
-  vg.addColorStop(1, 'rgba(22, 19, 15, 0.42)');
+  vg.addColorStop(0.55, 'rgba(22, 19, 15, 0.14)');
+  vg.addColorStop(1, 'rgba(22, 19, 15, 0.48)');
   ctx.fillStyle = vg;
   ctx.fillRect(0, 0, W, H);
 }
@@ -8234,7 +8280,7 @@ function buildDiagnosticBundle(activeTraj) {
   }
   return {
     meta: {
-      workbench_version: '1.1.0',
+      workbench_version: '1.2.0',
       build_date: '2026-12-01',
       language: document.documentElement.lang || 'en',
       captured_at_iso: new Date().toISOString(),
@@ -8283,7 +8329,7 @@ function downloadDiagnosticLog(bundle) {
   window.__lastDiagBundle = b;
   updateDiagBtnBadge(b);
   const ts = new Date().toISOString().replace(/[-:]/g, '').replace(/\..+/, '').replace('T', '_');
-  const name = `robosimu_diag_v1.1.0_${b.meta.active_controller}_${ts}.json`;
+  const name = `robosimu_diag_v1.2.0_${b.meta.active_controller}_${ts}.json`;
   const blob = new Blob([JSON.stringify(b, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -9736,6 +9782,11 @@ function syncControlsFromUI() {
   state.singMode = document.getElementById('selSingularity').value;
   const selVision = document.getElementById('selVisionMode');
   state.visionMode = selVision ? selVision.value : 'binocular';
+  const selLens = document.getElementById('selLensPreset');
+  if (selLens) {
+    const lensPx = { '6mm': 580.0, '4mm': 390.0, '8mm': 795.0, '2.8mm': 255.0 };
+    state.focalPx = lensPx[selLens.value] || 580.0;
+  }
   state.gazeMode = document.getElementById('selGaze').value;
   state.speedTierName = document.getElementById('selSpeedTier').value;
   const prof = LIMB_PROFILES[document.getElementById('selLimbProfile').value];
@@ -9818,7 +9869,7 @@ function syncControlsFromUI() {
   const el = document.getElementById(id);
   if (el) el.addEventListener('input', () => { state.goalRollDeg = null; });
 });
-const SETUP_INPUTS = ['selController','selSingularity','selVisionMode','rngCamX','rngCamZ','rngBaseline','rngL2','rngL3',
+const SETUP_INPUTS = ['selController','selSingularity','selVisionMode','selLensPreset','rngCamX','rngCamZ','rngBaseline','rngL2','rngL3',
   'rngTx','rngTy','rngTz','rngTargetRoll','rngTargetPitch','rngTargetYaw','rngDelay','rngNoise','rngPayload',
   'rngVmax','rngMaxQd','rngKScale','rngEps','rngPhiMin','rngGamma','rngTermP','rngDur'];
 SETUP_INPUTS.forEach(id => {

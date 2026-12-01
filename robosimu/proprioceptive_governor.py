@@ -61,6 +61,9 @@ HUMAN_REGIONAL_ATLAS_DEG: list[tuple[str, list[float]]] = [
     ("high_extended", [15.0, 118.0, 18.0, 20.0, -10.0, 0.0]),
     ("high_left", [46.0, 128.0, 32.0, -25.0, -10.0, 0.0]),
     ("high_right", [-46.0, 128.0, 32.0, 15.0, 5.0, 0.0]),
+    ("close_front", [0.0, 82.0, 130.0, -35.0, 8.0, 0.0]),
+    ("close_left", [35.0, 82.0, 130.0, -35.0, 5.0, 0.0]),
+    ("close_right", [-35.0, 82.0, 130.0, -35.0, 5.0, 0.0]),
 ]
 
 SIX_AXIS_REGIONAL_ATLAS_RAD: list[tuple[str, list[float]]] = [

@@ -150,3 +150,45 @@ def uv_to_trunk_optical(
     el = math.asin(float(np.clip(b[2], -1.0, 1.0)))
     zeta = f * math.log(disp / 60.0)
     return np.array([f * az, f * el, zeta], float)
+
+
+def foveal_peripheral_acuity_weight(
+    uv_pair: np.ndarray,
+    img_center: tuple[float, float] = (320.0, 240.0),
+    focal_px: float = 580.0,
+    fovea_deg: float = 15.0,
+) -> float:
+    """Return non-metric retinal acuity weight in ``[0.25, 1.0]``.
+
+    Central macular/foveal zone (eccentricity <= ``fovea_deg``) yields 1.0;
+    peripheral vision outside the fovea yields smoothly decaying weight
+    reflecting optical/retinal blur while preserving coarse directional cues.
+    """
+    uv = np.asarray(uv_pair, float)
+    uC = 0.5 * (float(uv[0, 0]) + float(uv[1, 0]))
+    vC = 0.5 * (float(uv[0, 1]) + float(uv[1, 1]))
+    f = max(float(focal_px), 1.0)
+    ecc_deg = math.degrees(math.atan2(math.hypot(uC - float(img_center[0]), vC - float(img_center[1])), f))
+    if ecc_deg <= fovea_deg:
+        return 1.0
+    excess = min(1.0, (ecc_deg - fovea_deg) / max(30.0, fovea_deg))
+    return float(max(0.25, 1.0 - 0.75 * excess * excess))
+
+
+def defocus_blur_cue(
+    hand_uv: np.ndarray,
+    target_uv: np.ndarray,
+    focal_px: float = 580.0,
+    baseline_m: float = 0.04,
+) -> float:
+    """Normalized non-metric Depth-from-Defocus blur index in ``[0, 1]``.
+
+    Proportional to ``|1/Z_hand - 1/Z_focus|`` via disparity difference
+    without exposing metric depth in meters. Zero means sharp focal match.
+    """
+    h = np.asarray(hand_uv, float)
+    t = np.asarray(target_uv, float)
+    d_h = max(1.5, float(h[0, 0]) - float(h[1, 0]))
+    d_t = max(1.5, float(t[0, 0]) - float(t[1, 0]))
+    scale = max(float(focal_px) * float(baseline_m) * 1.5, 1.0)
+    return float(min(1.0, abs(d_h - d_t) / scale))

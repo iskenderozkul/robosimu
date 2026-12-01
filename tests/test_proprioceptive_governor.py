@@ -104,15 +104,16 @@ def test_multi_region_hard_targets_from_hanging():
         cam_pos=(-0.10, 0.0, 1.12), look_at=(0.35, 0.0, 0.85),
         pixel_noise_px=0.25, disparity_noise_px=0.25,
     )
-    # 16-zone regional atlas calibration (anchor_qs=None uses HUMAN_REGIONAL_ATLAS_DEG)
+    # 19-zone regional atlas calibration (anchor_qs=None uses HUMAN_REGIONAL_ATLAS_DEG)
     zones, L0, B_gaze = calibrate_developmental_schema(hm, st_base)
-    assert len(zones) == 16
+    assert len(zones) == 19
 
     regions = [
         ("desk_front", [0.45, 0.12, 0.88]),
         ("shelf_high", [0.52, 0.15, 1.22]),
         ("overhead_left", [0.24, 0.48, 1.38]),
         ("low_pick", [0.42, 0.08, 0.52]),
+        ("close_head", [0.10, 0.10, 1.19]),
     ]
     q0 = np.deg2rad(pos["hanging_natural"])
     for _, tgt_xyz in regions:
@@ -160,7 +161,14 @@ def test_strict_no_encoder_regional_firewall():
     full_vals = np.array([sense_end_range_tension(np.full(5, qv), limits, cfg)[0] for qv in q_full])
     assert len(np.unique(full_vals)) <= 17
     # Verify band labeler works without numeric outputs
-    from robosimu.proprioception import tension_band_label
+    from robosimu.proprioception import defocus_blur_cue, foveal_peripheral_acuity_weight, tension_band_label
     assert tension_band_label(-0.9) == "LIMIT-"
     assert tension_band_label(0.0) == "NEUTRAL"
     assert tension_band_label(0.9) == "LIMIT+"
+    # Foveal acuity = 1.0 near center, decays in periphery
+    uv_center = np.array([[340.0, 240.0], [300.0, 240.0]])
+    uv_periph = np.array([[610.0, 450.0], [570.0, 450.0]])
+    assert foveal_peripheral_acuity_weight(uv_center) == 1.0
+    assert foveal_peripheral_acuity_weight(uv_periph) < 0.85
+    assert defocus_blur_cue(uv_center, uv_center) == 0.0
+    assert defocus_blur_cue(np.array([[370.0, 240.0], [270.0, 240.0]]), uv_center) > 0.5
