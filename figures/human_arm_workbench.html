@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>İnsansı Stereo Perspektif & Singularity Laboratuvarı — human_arm_like_v1 — hlsl</title>
+<title>İnsansı Stereo Perspektif ve Tekillik Laboratuvarı — robosimu v1.0.1 (PV-Governor)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1515,7 +1515,13 @@
 <style id="qwR5css">
   /* header: owner + pulsing purpose */
   .qw-hdr-row { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-top: 6px; }
-  .qw-owner { font-size: 12.5px; color: #374151; }
+  .qw-owner { font-size: 13px; color: #ece8df; font-weight: 500; letter-spacing: .01em; }
+  .qw-owner b { color: #ffffff; font-weight: 700; }
+  .qw-ver-badge { margin-left: auto; padding: 4px 10px; border-radius: 999px; border: 1px solid #f97316; background: rgba(234,88,12,0.22); color: #fff7ed; font: 700 11.5px/1.1 var(--font-mono); letter-spacing: .02em; white-space: nowrap; }
+  .hud-diag-mode { display: inline-flex; align-items: center; gap: 4px; background: rgba(17,24,39,.72); border: 1px solid rgba(251,146,60,.65); border-radius: 999px; padding: 3px 8px; color: #ffedd5; font-size: 11px; font-weight: 600; cursor: pointer; }
+  .hud-diag-btn { background: rgba(20,23,28,.82) !important; color: #fde68a !important; border: 1px solid #f59e0b !important; }
+  .hud-diag-btn.ready { background: rgba(22,101,52,.90) !important; color: #ecfdf5 !important; border-color: #34d399 !important; }
+  .hud-diag-btn.warn { background: rgba(154,52,18,.92) !important; color: #fff7ed !important; border-color: #fb923c !important; }
   .qw-purpose { font: 700 15px/1.2 Inter, system-ui, sans-serif; color: #fff; border: 0; border-radius: 999px; padding: 9px 18px; cursor: pointer;
                 background: linear-gradient(135deg, #c2410c, #ea580c); box-shadow: 0 0 0 0 rgba(234,88,12,.55); animation: qwGlow 2.6s ease-in-out infinite; }
   .qw-purpose:hover { filter: brightness(1.08); }
@@ -1647,6 +1653,7 @@
     <button class="btn pw-restore on" id="pwRestoreSide" data-target="pwSideview" title="Yandan görünüşü göster/gizle">Yandan</button>
     <button class="btn" id="btnSaveSettings" title="Tüm ayarları bu tarayıcıya kaydet">&#128190; Kaydet</button>
     <button class="btn" id="btnDefaultSettings" title="Tüm ayarları varsayılana döndür ve kaydı sil">&#8634; Varsayılanlar</button>
+    <span class="qw-ver-badge" id="hdrVersionBadge" title="robosimu çalışma tezgâhı sürümü ve tarihi">v1.0.1 · 2026-12-01</span>
   </div>
 </header>
 <div class="concept-drawer" id="conceptDrawer" aria-label="Akademik Kavram ve Okuma Rehberi">
@@ -1807,6 +1814,8 @@
             <button class="hud-chip hud-chip-sub" id="btnResetToStart" title="Zaman çizelgesini 0. kareye alır (Başa Sar)">&#9198; Başa Al</button>
             <button class="hud-chip hud-bench" id="btnOpenBenchmark" title="5-senaryo × 6-kontrolcü akademik benchmark'u Sekme 5'te çalıştır">&#128202; Akademik Benchmark</button>
             <button class="hud-chip hud-wake" id="btnSelfCalibration" title="Enkoder yok: kolun yerini mikro darbelerle optik akıştan keşfet">&#10024; İlk Uyanış (Kalibrasyon)</button>
+            <label class="hud-check hud-diag-mode" id="lblDiagMode" title="Açıkken Simülasyonu Başlat tıklandığında mevcut senaryodaki tüm eklemler, hedef, görüş alanı ve 9 modelin tam logu kaydedilir"><input type="checkbox" id="chkDiagMode"> Tanı Log Modu</label>
+            <button type="button" class="hud-chip hud-diag-btn" id="btnExportDiagLog" title="Tüm eklemler, hedef koordinatları, PV-Governor iç durumu ve tüm 9 modelin tam .json logunu indir">&#11015; Log İndir (.json)</button>
             <label class="hud-check" title="Seçili kontrol modellerinin hayalet ikizlerini kendi renkleriyle aynı anda çizer"><input type="checkbox" id="chkGhostRobot" checked> Hayalet İkizler</label>
             <label class="hud-check" title="İki gözden ele ve hedefe uzanan göreceli derinlik konilerini gösterir"><input type="checkbox" id="chkDepthCones" checked> Derinlik Konileri</label>
             <label class="hud-check" title="Omuz merkezli saydam 3B erişim küresini gösterir"><input type="checkbox" id="chkReachSphere" checked> Erişim Küresi</label>
@@ -3283,7 +3292,7 @@ const GHOST_MODELS = [
   { id: 'pid',      short: 'PID',       label: 'Klasik PID',             color: '#8f2d2d', rgba: 'rgba(185, 28, 28, 0.50)',  dash: [5, 4] },
   { id: 'hdap',     short: 'İnsan-HDA', label: 'İnsan-HDA (Dinamik)',    color: '#3f6b5a', rgba: 'rgba(63, 107, 90, 0.52)', dash: [6, 3] },
   { id: 'hlsl',     short: 'HLSL',      label: 'HLSL (Varyant)', color: '#2f4d78', rgba: 'rgba(29, 78, 216, 0.52)',  dash: [5, 3] },
-  { id: 'governor', short: 'Governor',  label: 'Oracle 1/e Yöneticisi',      color: '#8a6a3b', rgba: 'rgba(180, 83, 9, 0.55)',   dash: [6, 4] },
+  { id: 'governor', short: 'Oracle 1/e',  label: 'Oracle 1/e Yöneticisi',      color: '#8a6a3b', rgba: 'rgba(180, 83, 9, 0.55)',   dash: [6, 4] },
   { id: 'lqr',      short: 'LQR',       label: 'LQR Durum Geri Besleme', color: '#6d28d9', rgba: 'rgba(109, 40, 217, 0.50)', dash: [4, 3] },
   { id: 'fixed',    short: 'Sabit (P)', label: 'Sabit Kazanç (P)',       color: '#555b64', rgba: 'rgba(71, 85, 105, 0.52)',  dash: [3, 3] },
   { id: 'bio',      short: 'Biyo-Pulse',label: 'Biyomimetik Pulse',      color: '#be185d', rgba: 'rgba(190, 24, 93, 0.50)',  dash: [6, 2, 2, 2] }
@@ -4242,6 +4251,12 @@ function runSimulationForController(ctrlName, singMode, opts) {
     });
     pvgBgaze = deriveGazeBiasJS(pvgAnchors[bestIdx].J);
   }
+  const pvgInitSnap = pvgAnchors ? {
+    psiVis: pvgPsiVis.slice(),
+    anchorCount: pvgAnchors.length,
+    anchorPsis: pvgAnchors.map(a => a.psi.slice()),
+    bGaze: pvgBgaze ? pvgBgaze.map(r => r.slice()) : null
+  } : null;
 
   let pgJ = null;
   const pgBuf = [];
@@ -4268,8 +4283,13 @@ function runSimulationForController(ctrlName, singMode, opts) {
   let monoWtSum = 0.0;
   let monoWtWeight = 0.0;
   const rec = {
-    t: [], q: [], p: [], err: [], vel: [], acc: [],
+    ctrlName, singMode,
+    target: target.slice(),
+    startQ: Q0.slice(),
+    startEE: p0.slice(),
+    t: [], q: [], qd: [], qdCmd: [], p: [], err: [], vel: [], eeSpeedPhys: [], acc: [],
     w: [], wRot: [], lam: [], tau: [], energy: 0, wMech: 0,
+    psi: [], inFov: [], phase: [], limitHits: [], pvgDiag: [], pvgInit: pvgInitSnap,
     sgPx: [], stPx: [], scaleRatio: [], dispG: [], dispT: [],
     eyeLeftG: [], eyeRightG: [], eyeLeftT: [], eyeRightT: [],
     gaze: [], gazePhase: [], sampleAgeMs: [], ordinal: [],
@@ -4281,6 +4301,7 @@ function runSimulationForController(ctrlName, singMode, opts) {
     waistYaw: [], gazeYaw: [], gazePitch: [], lookAt: [], goalWaistYaw,
     handRPY: [], targetRPY: [], oriErrDeg: []
   };
+  let prevStepEE = p0.slice();
   const neckBuffer = [];
   const eyePoseHist = [];
   let prevSpeed = 0;
@@ -4709,11 +4730,15 @@ function runSimulationForController(ctrlName, singMode, opts) {
       }
     }
 
+    const stepInFov = (obsG.zCam > 0.15 && obsG.uL >= 0 && obsG.uL <= state.imgW && obsG.vL >= 0 && obsG.vL <= state.imgH && obsG.uR >= 0 && obsG.uR <= state.imgW && obsG.vR >= 0 && obsG.vR <= state.imgH);
+    let stepPvgDiag = null;
+    let stepPvgPsi = null;
     if (ctrlName === 'pvg' && pvgAnchors) {
       const propLagSteps = Math.min(lagSteps, Math.round(0.025 / dt));
       const qPropDel = qHist[Math.max(0, qHist.length - 1 - propLagSteps)] || q;
       const psi = senseEndRangeTensionJS(qPropDel, true);
-      const handInFov = (obsG.zCam > 0.15 && obsG.uL >= 0 && obsG.uL <= state.imgW && obsG.vL >= 0 && obsG.vL <= state.imgH && obsG.uR >= 0 && obsG.uR <= state.imgW && obsG.vR >= 0 && obsG.vR <= state.imgH);
+      stepPvgPsi = psi.slice();
+      const handInFov = stepInFov;
       // Phase-1 tension-release + gaze-biased launch
       const computeLaunch = () => {
         const wProx = [1.0, 1.35, 1.15, 0.50, 0.30];
@@ -4734,6 +4759,12 @@ function runSimulationForController(ctrlName, singMode, opts) {
         return qL;
       };
       let alpha = 0.0;
+      let kPvgDbg = 0.0, dEffDbg = 0.0, rPxDbg = null, eBarDbg = null, ePredDbg = null;
+      let minAnchD = 1e9;
+      for (const a of pvgAnchors) {
+        let s = 0; for (let j = 0; j < 5; j++) s += (psi[j] - a.psi[j]) ** 2;
+        if (Math.sqrt(s) < minAnchD) minAnchD = Math.sqrt(s);
+      }
       const qVis = [0, 0, 0, 0, 0, 0];
       pvgEff.push(pvgQcmd.slice());
       if (!handInFov) {
@@ -4771,6 +4802,8 @@ function runSimulationForController(ctrlName, singMode, opts) {
         const dEff = 0.45 * retroDelay + 0.05 + (pvgBuf.length - 1) * dt / 2 + dt / 2;
         const kPvg = (1.0 / Math.E) / dEff;
         const rPx = Math.hypot(ePred[0], ePred[1], ePred[2]);
+        kPvgDbg = kPvg; dEffDbg = dEff; rPxDbg = rPx;
+        eBarDbg = eBar.slice(); ePredDbg = ePred.slice();
         const A = [[0.1225, 0, 0], [0, 0.1225, 0], [0, 0, 0.1225]];
         for (let a1 = 0; a1 < 3; a1++) for (let b1 = 0; b1 < 3; b1++) for (let j = 0; j < 5; j++) A[a1][b1] += J[a1][j] * J[b1][j];
         const y = rPx > 0.35 ? solve3x3(A, ePred) : [0, 0, 0];
@@ -4795,6 +4828,15 @@ function runSimulationForController(ctrlName, singMode, opts) {
       qdCmd[5] = 0;
       vCmd = [0, 0, 0];
       state.__pvgPhase = !handInFov ? 'PHASE1' : (alpha < 0.99 ? 'BLEND' : 'PHASE2');
+      stepPvgDiag = {
+        alpha: +alpha.toFixed(4),
+        k: +kPvgDbg.toFixed(4),
+        d_eff_s: +dEffDbg.toFixed(4),
+        r_px: rPxDbg === null ? null : +rPxDbg.toFixed(3),
+        e_bar_px: eBarDbg ? eBarDbg.map(x => +x.toFixed(3)) : null,
+        e_pred_px: ePredDbg ? ePredDbg.map(x => +x.toFixed(3)) : null,
+        min_anchor_dist: +(minAnchD < 1e8 ? minAnchD : 0).toFixed(4)
+      };
     }
 
     if (ctrlName === 'pg' && pgJ) {
@@ -4838,6 +4880,7 @@ function runSimulationForController(ctrlName, singMode, opts) {
     }
     // Update joint angles & approximate joint torques (gravity + dynamic acceleration + payload)
     const taus = [0, 0, 0, 0, 0, 0];
+    const stepLimitHits = [];
     const payFactor = 1.0 + 0.35 * state.payload;
     let stepPower = 0;
     for (let j = 0; j < 6; j++) {
@@ -4847,8 +4890,8 @@ function runSimulationForController(ctrlName, singMode, opts) {
       // Human anatomical joint limits (same values as models/human_arm.json)
       const lims = state.links[j].limits_deg;
       const lo = lims[0] * (Math.PI / 180), hi = lims[1] * (Math.PI / 180);
-      if (q[j] < lo) { q[j] = lo; qd[j] = 0; }
-      else if (q[j] > hi) { q[j] = hi; qd[j] = 0; }
+      if (q[j] < lo) { q[j] = lo; qd[j] = 0; stepLimitHits.push('j' + (j + 1) + ':min'); }
+      else if (q[j] > hi) { q[j] = hi; qd[j] = 0; stepLimitHits.push('j' + (j + 1) + ':max'); }
       const grav = (j === 1 ? 18.0 * Math.cos(q[1]) : (j === 2 ? 9.5 * Math.cos(q[1] + q[2]) : 1.5 * Math.sin(q[j]))) * payFactor;
       const dyn = (3.2 - 0.4 * j) * qdd * payFactor + 1.8 * qd[j];
       const singPenalty = (singMode === 'plain_dls' && w < 0.03) ? (0.035 / Math.max(w, 0.004)) : 1.0;
@@ -4894,16 +4937,29 @@ function runSimulationForController(ctrlName, singMode, opts) {
     if (speed < 0.008 && trueErr <= eps) activePulse = 'FREN KİLİTLİ';
     else if (pRemTrue <= 0.22) activePulse = 'BİLEK İNCE AYAR (J4–J6)';
     else if (pRemTrue <= 0.55) activePulse = 'DİRSEK UZAMA (J2–J4)';
+    const trueErrPost = norm3(sub3(target, fkPost.ee));
+    const eeSpeedPhys = norm3(sub3(fkPost.ee, prevStepEE)) / dt;
+    prevStepEE = fkPost.ee.slice();
+    const stepPsiNow = stepPvgPsi || senseEndRangeTensionJS(q, false);
+    const stepPhaseStr = (ctrlName === 'pvg' ? (state.__pvgPhase || 'PHASE1') : gazePhase);
     rec.t.push(t);
     rec.q.push(q.slice());
-    rec.p.push(pNow.slice());
-    rec.err.push(trueErr);
-    rec.vel.push(speed);
+    rec.qd.push(qd.slice());
+    rec.qdCmd.push(qdCmd.slice());
+    rec.p.push(fkPost.ee.slice());
+    rec.err.push(trueErrPost);
+    rec.vel.push((ctrlName === 'pvg' || ctrlName === 'pg') ? eeSpeedPhys : speed);
+    rec.eeSpeedPhys.push(eeSpeedPhys);
     rec.acc.push(accel);
     rec.w.push(w);
     rec.wRot.push(jm.wRot);
     rec.lam.push(lam);
     rec.tau.push(taus);
+    rec.psi.push(stepPsiNow.slice());
+    rec.inFov.push(stepInFov);
+    rec.phase.push(stepPhaseStr);
+    rec.limitHits.push(stepLimitHits);
+    rec.pvgDiag.push(stepPvgDiag);
     rec.sgPx.push(liveG.sizePx);
     rec.stPx.push(liveT.sizePx);
     rec.scaleRatio.push(scaleRatio);
@@ -7871,17 +7927,265 @@ function renderGhostModelBar() {
   });
   bar.appendChild(btnAll);
 }
+function analyzeTrajectoryForDiag(tr, target, links) {
+  const n = (tr && tr.t) ? tr.t.length : 0;
+  if (!n) return { error: 'empty_trajectory' };
+  const m = tr.metrics || {};
+  let minErr = Infinity, tMinErr = 0;
+  for (let i = 0; i < n; i++) {
+    if (tr.err[i] < minErr) { minErr = tr.err[i]; tMinErr = tr.t[i]; }
+  }
+  const inFovArr = tr.inFov || [];
+  const initFov = inFovArr.length ? !!inFovArr[0] : null;
+  let everFov = false, tFov = null, fovCount = 0, fovLostCount = 0;
+  for (let i = 0; i < inFovArr.length; i++) {
+    if (inFovArr[i]) {
+      fovCount++;
+      if (!everFov) { everFov = true; tFov = tr.t[i]; }
+    } else if (i > 0 && inFovArr[i - 1]) {
+      fovLostCount++;
+    }
+  }
+  const clampCounts = [0, 0, 0, 0, 0, 0];
+  (tr.limitHits || []).forEach(hits => {
+    (hits || []).forEach(tag => {
+      const ji = parseInt(tag.slice(1, 2), 10) - 1;
+      if (ji >= 0 && ji < 6) clampCounts[ji]++;
+    });
+  });
+  let maxAnchDist = 0;
+  (tr.pvgDiag || []).forEach(pd => {
+    if (pd && pd.min_anchor_dist > maxAnchDist) maxAnchDist = pd.min_anchor_dist;
+  });
+  const fkZero = forwardKinematics(tr.startQ || Q0, links || state.links, 0.0);
+  const sh = (fkZero.joints && fkZero.joints[1]) ? fkZero.joints[1] : [0, 0.19, 0.90];
+  const targetFromSh = norm3(sub3(target, sh));
+  const linkReachSum = (links || state.links).slice(1).reduce((s, L) => s + Math.hypot(L.a || 0, L.d || 0), 0);
+  const safeEnvM = 0.88 * linkReachSum;
+  const causes = [];
+  if (!m.settledWithin) {
+    if (inFovArr.length && !everFov) causes.push('OUT_OF_FOV_NEVER_ACQUIRED');
+    if (targetFromSh > linkReachSum) causes.push('OUT_OF_KINEMATIC_REACH');
+    else if (targetFromSh > safeEnvM) causes.push('OUT_OF_SAFE_ENVELOPE');
+    const goalWYDeg = +(computeTargetWaistYaw(target, links || state.links) * 180 / Math.PI).toFixed(1);
+    if ((tr.ctrlName === 'pvg' || tr.ctrlName === 'pg') && Math.abs(goalWYDeg) > 1.0 && (m.maxWaistDeg || 0) < 0.5) {
+      causes.push('WAIST_YAW_DISABLED_FOR_CONTRALATERAL_TARGET');
+    }
+    const satJoints = clampCounts.map((c, idx) => c > 15 ? ('j' + (idx + 1) + '(' + c + ')') : null).filter(Boolean);
+    if (satJoints.length) causes.push('JOINT_LIMIT_SATURATION:' + satJoints.join(','));
+    if ((m.minW || 1) < 0.01) causes.push('LOW_MANIPULABILITY');
+    if (tr.ctrlName === 'pvg' && maxAnchDist > 0.75) causes.push('PVG_ANCHOR_EXTRAPOLATION');
+    if ((m.overshootPct || 0) > 10.0) causes.push('DELAY_OSCILLATION');
+    if (fovLostCount > 0) causes.push('FOV_LOST_DURING_REACH');
+    if (!causes.length) causes.push('STALLED_OR_SLOW_CONVERGENCE');
+  }
+  const finalErrMm = +(tr.err[n - 1] * 1000).toFixed(3);
+  const minErrMm = +(minErr * 1000).toFixed(3);
+  const tailWin = Math.min(n, 30);
+  const tailMoveMm = norm3(sub3(tr.p[n - 1], tr.p[n - tailWin])) * 1000;
+  const stallDetected = (!m.settledWithin && finalErrMm > 10.0 && tailMoveMm < 2.0);
+  return {
+    settled: !!m.settledWithin,
+    settling_time_s: +(m.mt || 0).toFixed(3),
+    duration_s: +tr.t[n - 1].toFixed(3),
+    final_error_mm: finalErrMm,
+    min_error_mm: minErrMm,
+    time_of_min_error_s: +tMinErr.toFixed(3),
+    overshoot_pct: +(m.overshootPct || 0).toFixed(2),
+    initial_in_fov: initFov,
+    ever_in_fov: everFov,
+    time_to_fov_s: tFov === null ? null : +tFov.toFixed(3),
+    fov_fraction: inFovArr.length ? +(fovCount / inFovArr.length).toFixed(3) : null,
+    fov_lost_count: fovLostCount,
+    goal_waist_yaw_deg: +(computeTargetWaistYaw(target, links || state.links) * 180 / Math.PI).toFixed(2),
+    max_waist_deg: +(m.maxWaistDeg || 0).toFixed(2),
+    min_w: +(m.minW || 0).toFixed(5),
+    peak_tau_nm: +(m.peakTau || 0).toFixed(2),
+    limit_clamp_counts: clampCounts,
+    max_pvg_anchor_dist: +maxAnchDist.toFixed(3),
+    tail_drift_last_300ms_mm: +tailMoveMm.toFixed(2),
+    stall_detected: stallDetected,
+    probable_causes: causes
+  };
+}
+function buildDiagnosticBundle(activeTraj) {
+  const roundArr = (arr, d = 4) => Array.isArray(arr) ? arr.map(v => +Number(v).toFixed(d)) : null;
+  const activeCtrl = state.controller;
+  const activeRun = activeTraj || state.traj || runSimulationForController(activeCtrl, state.singMode);
+  const allCtrls = ['pvg', 'pg', 'hdap', 'hlsl', 'governor', 'bio', 'pid', 'lqr', 'fixed'];
+  const allRuns = {};
+  const snap = snapshotHeadWaistState();
+  try {
+    allCtrls.forEach(c => {
+      allRuns[c] = (c === activeCtrl && activeRun) ? activeRun : runSimulationForController(c, state.singMode, { isGhost: true });
+    });
+  } finally {
+    restoreHeadWaistState(snap);
+  }
+  const fkStart = forwardKinematics(Q0, state.links, 0.0);
+  const shoulder = (fkStart.joints && fkStart.joints[1]) ? fkStart.joints[1] : [0, 0.19, 0.90];
+  const linkReachSum = state.links.slice(1).reduce((s, L) => s + Math.hypot(L.a || 0, L.d || 0), 0);
+  const targetShDist = norm3(sub3(state.target, shoulder));
+  const summary = {};
+  const sampledTraces = {};
+  allCtrls.forEach(c => {
+    const tr = allRuns[c];
+    summary[c] = analyzeTrajectoryForDiag(tr, state.target, state.links);
+    const frames = [];
+    for (let i = 0; i < tr.t.length; i += 5) {
+      frames.push({
+        t: +tr.t[i].toFixed(2),
+        err_mm: +(tr.err[i] * 1000).toFixed(2),
+        ee_m: roundArr(tr.p[i], 4),
+        ee_speed_mps: +(tr.eeSpeedPhys ? tr.eeSpeedPhys[i] : tr.vel[i]).toFixed(3),
+        q_deg: roundArr(tr.q[i].map(v => v * 180 / Math.PI), 2),
+        in_fov: tr.inFov ? !!tr.inFov[i] : null,
+        phase: tr.phase ? tr.phase[i] : null,
+        w: +tr.w[i].toFixed(4),
+        limit_hits: (tr.limitHits && tr.limitHits[i]) ? tr.limitHits[i] : []
+      });
+    }
+    const lastIdx = tr.t.length - 1;
+    if (lastIdx > 0 && (lastIdx % 5) !== 0) {
+      frames.push({
+        t: +tr.t[lastIdx].toFixed(2),
+        err_mm: +(tr.err[lastIdx] * 1000).toFixed(2),
+        ee_m: roundArr(tr.p[lastIdx], 4),
+        ee_speed_mps: +(tr.eeSpeedPhys ? tr.eeSpeedPhys[lastIdx] : tr.vel[lastIdx]).toFixed(3),
+        q_deg: roundArr(tr.q[lastIdx].map(v => v * 180 / Math.PI), 2),
+        in_fov: tr.inFov ? !!tr.inFov[lastIdx] : null,
+        phase: tr.phase ? tr.phase[lastIdx] : null,
+        w: +tr.w[lastIdx].toFixed(4),
+        limit_hits: (tr.limitHits && tr.limitHits[lastIdx]) ? tr.limitHits[lastIdx] : []
+      });
+    }
+    sampledTraces[c] = frames;
+  });
+  const activeFrames = [];
+  for (let i = 0; i < activeRun.t.length; i++) {
+    activeFrames.push({
+      t: +activeRun.t[i].toFixed(2),
+      phase: activeRun.phase ? activeRun.phase[i] : null,
+      in_fov: activeRun.inFov ? !!activeRun.inFov[i] : null,
+      err_mm: +(activeRun.err[i] * 1000).toFixed(2),
+      ee_m: roundArr(activeRun.p[i], 4),
+      err_vec_mm: roundArr(sub3(state.target, activeRun.p[i]).map(x => x * 1000), 2),
+      ee_speed_mps: +(activeRun.eeSpeedPhys ? activeRun.eeSpeedPhys[i] : activeRun.vel[i]).toFixed(4),
+      q_deg: roundArr(activeRun.q[i].map(v => v * 180 / Math.PI), 2),
+      qd_radps: activeRun.qd ? roundArr(activeRun.qd[i], 3) : null,
+      qd_cmd_radps: activeRun.qdCmd ? roundArr(activeRun.qdCmd[i], 3) : null,
+      psi: activeRun.psi ? roundArr(activeRun.psi[i], 3) : null,
+      uvL: activeRun.eyeLeftG ? roundArr(activeRun.eyeLeftG[i], 1) : null,
+      uvR: activeRun.eyeRightG ? roundArr(activeRun.eyeRightG[i], 1) : null,
+      tuvL: activeRun.eyeLeftT ? roundArr(activeRun.eyeLeftT[i], 1) : null,
+      tuvR: activeRun.eyeRightT ? roundArr(activeRun.eyeRightT[i], 1) : null,
+      w: +activeRun.w[i].toFixed(4),
+      waist_deg: +(activeRun.waistYaw[i] * 180 / Math.PI).toFixed(2),
+      tau_nm: roundArr(activeRun.tau[i], 2),
+      limit_hits: (activeRun.limitHits && activeRun.limitHits[i]) ? activeRun.limitHits[i] : [],
+      pvg: (activeRun.pvgDiag && activeRun.pvgDiag[i]) ? activeRun.pvgDiag[i] : null
+    });
+  }
+  return {
+    meta: {
+      workbench_version: '1.0.1',
+      build_date: '2026-12-01',
+      language: document.documentElement.lang || 'tr',
+      captured_at_iso: new Date().toISOString(),
+      active_controller: activeCtrl
+    },
+    case_config: {
+      target_m: roundArr(state.target, 4),
+      start_ee_m: roundArr(fkStart.ee, 4),
+      shoulder_m: roundArr(shoulder, 4),
+      target_dist_from_shoulder_m: +targetShDist.toFixed(4),
+      link_reach_sum_m: +linkReachSum.toFixed(4),
+      safe_envelope_m: +(0.88 * linkReachSum).toFixed(4),
+      reach_distance_m: +norm3(sub3(state.target, fkStart.ee)).toFixed(4),
+      delay_s: state.delay,
+      noise_px: state.noisePx,
+      vision_mode: state.visionMode,
+      sing_mode: state.singMode,
+      gaze_mode: state.gazeMode,
+      payload_kg: state.payload,
+      camera: { camPos: state.camPos.slice(), baseline_m: state.baseline, focal_px: state.focalPx, imgW: state.imgW, imgH: state.imgH },
+      speed: Object.assign({}, state.speed),
+      joints: state.links.map((L, i) => ({ joint: 'j' + (i + 1), name: L.name, limits_deg: L.limits_deg.slice(), locked: !!state.locked[i], start_deg: +(Q0[i] * 180 / Math.PI).toFixed(2) })),
+      pvg_schema: allRuns.pvg ? allRuns.pvg.pvgInit : null
+    },
+    automatic_diagnosis: {
+      active_verdict: summary[activeCtrl],
+      all_models_summary: summary
+    },
+    active_model_trace: activeFrames,
+    all_models_traces_50ms: sampledTraces
+  };
+}
+function updateDiagBtnBadge(bundle) {
+  const btn = document.getElementById('btnExportDiagLog');
+  if (!btn || !bundle) return;
+  const v = bundle.automatic_diagnosis.active_verdict;
+  const ok = !!v.settled;
+  btn.classList.remove('ready', 'warn');
+  btn.classList.add(ok ? 'ready' : 'warn');
+  btn.innerHTML = ok
+    ? `&#11015; Log İndir (${v.final_error_mm.toFixed(1)}mm OK · 9 model)`
+    : `&#11015; Log İndir (${v.final_error_mm.toFixed(1)}mm ${v.stall_detected ? 'DURDU' : 'ULAŞAMADI'} · 9 model)`;
+}
+function downloadDiagnosticLog(bundle) {
+  const b = bundle || buildDiagnosticBundle(state.traj);
+  window.__lastDiagBundle = b;
+  updateDiagBtnBadge(b);
+  const ts = new Date().toISOString().replace(/[-:]/g, '').replace(/\..+/, '').replace('T', '_');
+  const name = `robosimu_diag_v1.0.1_${b.meta.active_controller}_${ts}.json`;
+  const blob = new Blob([JSON.stringify(b, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+(function wireDiagLogUI() {
+  const chk = document.getElementById('chkDiagMode');
+  const btn = document.getElementById('btnExportDiagLog');
+  if (chk) {
+    chk.addEventListener('change', () => {
+      state.diagLogMode = !!chk.checked;
+    });
+  }
+  if (btn) {
+    btn.addEventListener('click', () => {
+      syncControlsFromUI();
+      const needRebuild = !window.__lastDiagBundle || window.__lastDiagRef !== state.traj;
+      const b = needRebuild ? buildDiagnosticBundle(state.traj) : window.__lastDiagBundle;
+      window.__lastDiagRef = state.traj;
+      downloadDiagnosticLog(b);
+    });
+  }
+})();
 function runAndAnimate() {
   stopPlay();
   state.traj = runSimulationForController(state.controller, state.singMode);
   syncGhostTrajs();
   renderGhostModelBar();
   state.compareResults[state.controller] = state.traj.metrics;
+  const chkDiag = document.getElementById('chkDiagMode');
+  if (chkDiag && chkDiag.checked) {
+    window.__lastDiagBundle = buildDiagnosticBundle(state.traj);
+    window.__lastDiagRef = state.traj;
+    updateDiagBtnBadge(window.__lastDiagBundle);
+  } else {
+    window.__lastDiagBundle = null;
+    window.__lastDiagRef = null;
+    const expBtn = document.getElementById('btnExportDiagLog');
+    if (expBtn) { expBtn.classList.remove('ready', 'warn'); expBtn.innerHTML = '&#11015; Log İndir (.json)'; }
+  }
   updateKPIs();
   renderCompareTable();
   drawDashPhase();
   state.frameIdx = 0;
-  setModeBanner('running', 'SİMÜLASYON ÇALIŞIYOR — kol ilk pozisyondan hedefe uzanıyor');
+  setModeBanner('running', 'SİMÜLASYON ÇALIŞIYOR — kol ilk pozisyondan hedefe uzanıyor' + ((chkDiag && chkDiag.checked) ? ' [Tanı Logu Alındı]' : ''));
   startPlay();
 }
 function snapshotHeadWaistState() {
@@ -7933,13 +8237,15 @@ function runAllComparison() {
 function renderCompareTable() {
   const tbody = document.getElementById('tbodyCompare');
   const labels = {
-    hdap: 'İnsan-HDA',
+    pvg: '★ PV-Governor (Önerilen)',
+    pg: 'Görsel-Tekil 1/e (Abl.)',
+    hdap: 'İnsan-HDA (Varyant)',
     hlsl: 'HLSL (Varyant)',
-    governor: 'Governor (Basamak)',
-    pid: 'PID',
-    lqr: 'LQR',
-    fixed: 'Sabit Kazanç (P)',
-    bio: 'Biyomimetik Pulse'
+    governor: 'Oracle 1/e (Varyant)',
+    pid: 'PID (Mevcut)',
+    lqr: 'LQR (Mevcut)',
+    fixed: 'Sabit Kazanç P (Mevcut)',
+    bio: 'Biyomimetik Pulse (Varyant)'
   };
   const keys = Object.keys(labels).filter(k => state.compareResults[k]);
   if (keys.length === 0) return;
@@ -12133,11 +12439,11 @@ try { renderGhostModelBar(); } catch (e) { }
       GHOST_MODELS.filter(m => (MODEL_CAT[m.id] || 'lit') === cat).forEach(m => {
         const isOn = state.ghostModels.includes(m.id), isPrimary = (m.id === state.controller);
         const btn = document.createElement('button'); btn.type = 'button';
-        btn.className = 'ghost-pill' + (isOn ? ' active' : '') + (isPrimary ? ' is-primary-ctrl' : '') + (m.id === 'pg' ? ' ours-pill' : '') + (cat === 'old' ? ' old-pill' : '');
+        btn.className = 'ghost-pill' + (isOn ? ' active' : '') + (isPrimary ? ' is-primary-ctrl' : '') + (m.id === 'pvg' ? ' ours-pill' : '') + (cat === 'old' ? ' old-pill' : '');
         btn.dataset.ghostModel = m.id; btn.style.color = (isOn || isPrimary) ? m.color : '#555b64';
         const I = T.info[m.id]; btn.title = I ? (I[0] + ' — ' + I[1]) : m.label;
         const sw = document.createElement('span'); sw.className = 'ghost-swatch'; sw.style.background = 'repeating-linear-gradient(to right, ' + m.color + ' 0 4px, transparent 4px 6px)';
-        const tx = document.createElement('span'); tx.textContent = (m.id === 'pg' ? '★ ' : '') + m.short + (isPrimary ? ' ●' : '');
+        const tx = document.createElement('span'); tx.textContent = (m.id === 'pvg' ? '★ ' : '') + m.short + (isPrimary ? ' ●' : '');
         btn.appendChild(sw); btn.appendChild(tx);
         btn.addEventListener('click', () => {
           if (!isPrimary) { const i = state.ghostModels.indexOf(m.id); if (i >= 0) state.ghostModels.splice(i, 1); else state.ghostModels.push(m.id); refresh(); }
