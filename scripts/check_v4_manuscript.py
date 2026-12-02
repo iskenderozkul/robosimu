@@ -187,6 +187,8 @@ def main(md_path):
             "No efference copy (abl.)": "pvg_no_ec",
         }
         for c in table(md, 14):
+            if c[1] not in cn14c:
+                continue
             sc = c[0].strip().split()[0]
             r = e6c[(sc, cn14c[c[1]])]
             close(num(c[2].split("/")[0]), r["settled"], 0, f"T14 {sc} {c[1]} settled")
