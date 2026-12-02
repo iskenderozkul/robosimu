@@ -131,7 +131,7 @@ In [`robosimu/margin.py`](robosimu/margin.py) and [`scripts/nonoscillation_bound
 | 150 ms | **24/24**, $T_s = 0.86\ \mathrm{s}$, max OS 8.31 % | 23/24, $2.38\ \mathrm{s}$, 0.82 % | 24/24, $0.99\ \mathrm{s}$, 3.72 % | 0/24, $5.00\ \mathrm{s}$, 211.09 % |
 | 200 ms | **24/24**, $T_s = 0.94\ \mathrm{s}$, max OS 7.72 % | 22/24, $2.78\ \mathrm{s}$, 0.46 % | 24/24, $1.28\ \mathrm{s}$, 3.01 % | 0/24, $5.00\ \mathrm{s}$, 266.43 % |
 
-Across 30–200 ms, `PV-Governor` settles **1.21–2.84× faster** than `Visual-Only 1/e Governor` while eliminating all unsettled tails (`24/24` across every latency). In the human-scale S1/S2 protocol (`retracted_compact`), it achieves $T_s = 1.38 \pm 0.01\ \mathrm{s}$ vs $2.50 \pm 0.01\ \mathrm{s}$ at 60 ms and $1.57 \pm 0.03\ \mathrm{s}$ vs $3.00 \pm 0.03\ \mathrm{s}$ at 120 ms ($p = 0.0001$, paired permutation test).
+Across 30–200 ms, `PV-Governor` settles **1.21–2.84× faster** than `Visual-Only 1/e Governor` while eliminating all unsettled tails (`24/24` across every latency; Friedman $\chi^2_F = 276.85, p = 1.06\times 10^{-58}$, Kendall's $W = 0.577$, $p_{\mathrm{Holm}} = 0.0002$ across all E6a/E6b/E6d comparators via `python scripts/run_e6_statistics.py`). In the human-scale S1/S2 protocol (`retracted_compact`), it achieves $T_s = 1.30 \pm 0.01\ \mathrm{s}$ vs $2.50 \pm 0.01\ \mathrm{s}$ at 60 ms and $1.49 \pm 0.01\ \mathrm{s}$ vs $3.00 \pm 0.03\ \mathrm{s}$ at 120 ms ($p = 0.0001$, paired permutation test).
 
 ### Repository Layout
 

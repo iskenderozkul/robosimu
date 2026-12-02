@@ -177,6 +177,31 @@ def main(md_path):
             close(num(c[3]), round(r["settling_time_s_mean"], 2), 0.01, f"T13 {cur_d} {c[1]} Ts")
             close(num(c[4]), round(r["overshoot_pct_max"], 2), 0.01, f"T13 {cur_d} {c[1]} maxOS")
             close(num(c[5]), round(r["final_error_mm_mean"], 2), 0.02, f"T13 {cur_d} {c[1]} ef")
+    # Table 14 (E6 non-parametric statistical comparison)
+    e6s_path = R / "E6" / "e6_statistical_comparison.json"
+    if e6s_path.exists() and "Table: Table 14." in md:
+        e6s = json.loads(e6s_path.read_text(encoding="utf-8"))["suites"]
+        cn14 = {
+            "Visual-only 1/e (abl.)": "pg",
+            "No gaze bias (abl.)": "pvg_no_gaze",
+            "No efference copy (abl.)": "pvg_no_ec",
+            "Degraded 3-bit deadzone (abl.)": "pvg_coarse3bit",
+            "Oracle 1/e (var.)": "governor",
+            "PID @30 ms (base.)": "pid30",
+            "Retuned P* k=1.5 (base.)": "fixed_tuned",
+        }
+        cur_s = None
+        for c in table(md, 14):
+            if c[0]:
+                cur_s = c[0].strip().split()[0]
+            comp_key = cn14[c[1]]
+            row = next(r for r in e6s[cur_s]["contrasts"] if r["comparator"] == comp_key)
+            rk_parts = [num(x) for x in c[2].split("/")]
+            close(rk_parts[0], row["pvg_mean_rank"], 0.02, f"T14 {cur_s} {comp_key} pvg_rank")
+            close(rk_parts[1], row["comp_mean_rank"], 0.02, f"T14 {cur_s} {comp_key} comp_rank")
+            close(num(c[3].split("/")[0]), row["comp_settled"], 0, f"T14 {cur_s} {comp_key} comp_settled")
+            close(num(c[4].split("[")[0]), row["hl_delta_ts_s"], 0.005, f"T14 {cur_s} {comp_key} HL_dTs")
+            close(num(c[5]), row["cliffs_delta"], 0.005, f"T14 {cur_s} {comp_key} cliffs_delta")
 
     print("checked; mismatches:", len(bad))
     for b in bad:
