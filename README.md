@@ -198,3 +198,11 @@ python scripts/make_v4_model_figures.py                                         
 ### Citation
 
 See [`CITATION.cff`](CITATION.cff). License: MIT ([`LICENSE`](LICENSE)).
+
+---
+
+### Disclaimer / Sorumluluk Reddi
+
+**English:** This software, simulation benchmarks, and associated research materials are provided **"as is"** for academic research and educational purposes only, without warranty of any kind, express or implied. In no event shall the author(s) be held liable for any direct, indirect, incidental, or consequential damages, physical injury, hardware damage, or clinical/industrial outcomes arising from the use or misuse of this repository. All results are simulation-only; physical robot deployment requires independent hardware safety validation.
+
+**Türkçe:** Bu yazılım, simülasyon kıyaslamaları ve ilişkili araştırma materyalleri yalnızca akademik araştırma ve eğitim amacıyla **"olduğu gibi"** sunulmaktadır; açık veya zımni hiçbir garanti verilmemektedir. Bu deponun kullanımından veya yanlış kullanımından doğabilecek hiçbir doğrudan/dolaylı zarar, donanım hasarı, fiziksel yaralanma ya da klinik/endüstriyel sonuçtan yazar(lar) sorumlu tutulamaz. Tüm sonuçlar yalnızca simülasyona dayalıdır; fiziksel robot uygulamaları bağımsız donanım güvenlik doğrulaması gerektirir.
