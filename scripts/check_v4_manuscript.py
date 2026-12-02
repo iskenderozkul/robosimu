@@ -99,7 +99,7 @@ def main(md_path):
             "SIMC P (literature)": "simc", "PID": "pid", "Fixed gain": "fixed"}
     for c in table(md, 11):
         r = sm[cn11[c[0]]]
-        close(num(c[1]), round(r["ts"][0], 2), 0.006, f"T11 {c[0]} Ts")
+        close(num(c[1]), r["ts"][0], 0.006, f"T11 {c[0]} Ts")
         close(num(c[4]), round(r["ldlj"][0], 1), 0.06, f"T11 {c[0]} LDLJ")
         close(num(c[5]), round(r["peak_fraction"][0], 2), 0.006, f"T11 {c[0]} peak fraction")
     # Table 7
@@ -107,7 +107,7 @@ def main(md_path):
     nm7 = {"HDA": "hdap", "HLSL": "hlsl", "Step-onset governor": "governor"}
     for c in table(md, 7):
         r = sh[(nm7[c[0]], int(num(c[1])))]
-        close(num(c[2]), round(r["settling_time_s"][0], 2), 0.006, f"T7 {c[0]} Ts")
+        close(num(c[2]), r["settling_time_s"][0], 0.006, f"T7 {c[0]} Ts")
         close(num(c[3]), round(r["overshoot_pct"][0], 2), 0.006, f"T7 {c[0]} overshoot")
     # Tables 5 and 6
     g = collections.defaultdict(list)
