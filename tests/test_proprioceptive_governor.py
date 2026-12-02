@@ -208,3 +208,36 @@ def test_urgency_reflex_vs_precision_speed_accuracy():
     assert len(hit_prec) > 0 and hit_prec[0] > 2 * hit_idx[0]
     assert res_prec.error[-1] * 1000.0 <= 2.5
     assert res_prec.metrics["overshoot_pct"] <= 0.05
+
+
+def test_unreachable_target_closest_point_arrest():
+    """Verify PV-Governor approaches closest reachable point and arrests without perpetual oscillation."""
+    hm = load_model("models/human_arm.json")
+    pos = load_postures("models/human_arm.json")
+    tgt = np.array([0.85, 0.10, 1.40])
+    st = StereoCameraConfig(
+        baseline_m=0.065, focal_px=580.0,
+        cam_pos=(-0.10, 0.0, 1.12), look_at=tuple(tgt),
+        pixel_noise_px=0.35, disparity_noise_px=0.35,
+    )
+    zones, L0, B_gaze = calibrate_developmental_schema(hm, st)
+    q0 = np.deg2rad(pos["hanging_natural"])
+    pvg = ProprioceptiveVisualGovernor(anchors=zones, L0=L0, B_gaze=B_gaze, focal_px=580.0, urgency="normal")
+    assert getattr(pvg, "zero_oracle", False) is True
+    assert not hasattr(pvg, "set_delay")
+
+    res = simulate_reach(
+        hm, q0, tgt, pvg,
+        SimConfig(duration=4.0, delay=0.06, noise=0.0, eps=0.004, max_qd=1.4, max_qdd=6.0,
+                  stereo=st, zero_oracle=True, neck=False, enforce_fov=True, seed=0),
+    )
+    e_arr = np.asarray(res.error)
+    qd_arr = np.asarray(res.qd)
+    ee_arr = np.asarray(res.p)
+    # Fixed-trunk (no waist yaw) closest approach with zero encoders/XYZ is ~0.399 m (vs 1.413 m start)
+    assert float(e_arr[-1]) < 0.41, f"Expected closest-point approach < 0.41 m, got {e_arr[-1]:.3f} m"
+    # Smooth arrest in final 0.5 s (50 steps at 100 Hz)
+    tail_max_qd = float(np.max(np.abs(qd_arr[-50:])))
+    tail_drift_mm = float(np.max(np.linalg.norm(ee_arr[-50:] - ee_arr[-1], axis=1))) * 1000.0
+    assert tail_max_qd < 0.02, f"Expected arrested joints (< 0.02 rad/s), got {tail_max_qd:.4f} rad/s"
+    assert tail_drift_mm < 2.0, f"Expected arrested EE drift < 2.0 mm, got {tail_drift_mm:.3f} mm"

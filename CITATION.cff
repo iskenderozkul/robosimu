@@ -2,8 +2,8 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 title: "robosimu: two-phase proprioceptive-visual 1/e robotic reaching benchmark and rigid-body simulator"
 type: software
-version: "1.3.0"
-date-released: 2026-12-01
+version: "1.3.1"
+date-released: 2026-12-02
 license: MIT
 authors:
   - family-names: "Ozkul"

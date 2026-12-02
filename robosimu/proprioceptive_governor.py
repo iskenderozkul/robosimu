@@ -229,8 +229,24 @@ class ProprioceptiveVisualGovernor:
         self.k_last: float = 0.0
         self.dl_last: float = 0.0
         self.last_psi = np.zeros(5)
+        self.psi_smooth: np.ndarray | None = None
         self.last_qd = np.zeros(5)
         self.last_dq_neck = np.zeros(2)
+        self.hold_gain: float = 1.0
+        self.best_r_boundary: float = 1e9
+        self.stall_time: float = 0.0
+        self.held_e_bar: np.ndarray | None = None
+        self.phase1_best_err: float = 1e9
+        self.phase1_stall: float = 0.0
+        self._elbow_ext_sign: float = 0.0
+        if self.has_trunk_optical and len(self.zones) >= 6:
+            by_depth = sorted(self.zones, key=lambda item: float(item[1][2]))
+            far_psi2 = float(np.mean([float(item[0][2]) for item in by_depth[:3]]))
+            near_psi2 = float(np.mean([float(item[0][2]) for item in by_depth[-3:]]))
+            if far_psi2 - near_psi2 < -0.35:
+                self._elbow_ext_sign = -1.0
+            elif far_psi2 - near_psi2 > 0.35:
+                self._elbow_ext_sign = 1.0
         self.info: dict = {}
 
     def _interpolate_zone(self, psi: np.ndarray) -> tuple[np.ndarray | None, np.ndarray, int]:
@@ -317,11 +333,16 @@ class ProprioceptiveVisualGovernor:
             return np.zeros(5)
         w_prox = np.array([1.15, 1.35, 1.15, 0.55, 0.45], float)
         psi_goal, _ = self._target_regional_goal(s_tgt) if (s_tgt is not None and self.use_gaze_bias) else (self.psi_vis, 0)
-        qd_prop = -self.g_prop * (w_prox * (psi - psi_goal))
+        d_psi = psi - psi_goal
+        d_psi = np.where(np.abs(d_psi) < 0.04, 0.0, d_psi)
+        qd_prop = -self.g_prop * (w_prox * d_psi)
 
         if self.use_gaze_bias:
             if self.has_trunk_optical and s_prop is not None and s_tgt is not None:
-                e_opt = s_prop - s_tgt
+                e_opt = (s_prop - s_tgt).copy()
+                if self._elbow_ext_sign != 0.0 and float(e_opt[2]) > 0.0:
+                    ext_sat_l = float(np.clip(((-self._elbow_ext_sign * float(psi[2])) - 0.72) / 0.20, 0.0, 1.0))
+                    e_opt[2] *= (1.0 - ext_sat_l * ext_sat_l)
                 A_reg = J_rbf @ J_rbf.T + (28.0 ** 2) * np.eye(3)
                 qd_opt_dir = -1.35 * (J_rbf.T @ np.linalg.solve(A_reg, e_opt))
                 qd_prop = qd_prop + self.g_gaze * qd_opt_dir
@@ -357,8 +378,8 @@ class ProprioceptiveVisualGovernor:
 
     def step_obs(self, obs: ProprioceptiveObservation) -> np.ndarray:
         self.step_count += 1
-        psi = np.asarray(obs.proprio, float)[:5]
-        self.last_psi = psi.copy()
+        psi_raw = np.asarray(obs.proprio, float)[:5]
+        self.last_psi = psi_raw.copy()
         self.delay_hist.append(max(obs.delta_obs, 1e-3))
         self.delay_hist = self.delay_hist[-50:]
         dl = float(self.assumed) if self.assumed is not None else self.delay_margin * float(np.max(self.delay_hist))
@@ -375,21 +396,39 @@ class ProprioceptiveVisualGovernor:
             self.gaps = self.gaps[-200:]
         self.t_last_arr = float(obs.t_now)
 
+        if self.psi_smooth is None:
+            self.psi_smooth = psi_raw.copy()
+        else:
+            a_psi = dt_step / (0.055 + dt_step)
+            self.psi_smooth = self.psi_smooth + a_psi * (psi_raw - self.psi_smooth)
+        psi = self.psi_smooth
+
         s_prop, J_rbf, active_zone = self._interpolate_zone(psi)
         s_tgt = (
             uv_to_trunk_optical(obs.target, obs.head_angles, (self.cx, self.cy), self.focal_px)
             if self.has_trunk_optical else None
         )
-        tgt_zone = self._target_regional_goal(s_tgt)[1] if (s_tgt is not None and self.use_gaze_bias) else 0
-        joint_bands = [tension_band_label(float(v)) for v in psi]
+        psi_goal, tgt_zone = self._target_regional_goal(s_tgt) if (s_tgt is not None and self.use_gaze_bias) else (self.psi_vis, 0)
+        joint_bands = [tension_band_label(float(v)) for v in psi_raw]
 
         if not obs.hand_in_fov or obs.hand is None:
             self.alpha = max(0.0, self.alpha - dt_step / self.decay_s)
             self.prev_e_broyden = None
             if self.alpha <= 1e-4:
                 self.buf = []
-            qd_reg = self._regional_launch(obs, psi, s_prop, J_rbf, s_tgt)
+            stop_cnt = int(np.sum(np.abs(psi) > 0.82))
+            if float(obs.t_now) > 1.2 and stop_cnt > 0:
+                psi_err = float(np.sum(np.abs(psi - psi_goal)))
+                if psi_err < self.phase1_best_err - 0.02:
+                    self.phase1_best_err = psi_err
+                    self.phase1_stall = 0.0
+                else:
+                    self.phase1_stall += dt_step
+                if self.phase1_stall > 0.35:
+                    self.hold_gain = max(0.0, self.hold_gain - dt_step / 0.18)
+            qd_reg = self._regional_launch(obs, psi, s_prop, J_rbf, s_tgt) * self.hold_gain
             qd = self._apply_limit_damping(qd_reg, psi)
+            qd = np.where(np.abs(qd) < 1e-3, 0.0, qd)
             self.last_qd = qd
             self.info = {
                 "phase": "proprioceptive_launch",
@@ -401,8 +440,12 @@ class ProprioceptiveVisualGovernor:
                 "delta_obs": dl,
                 "delta_eff": dl,
                 "L": self.L,
+                "hold_gain": float(self.hold_gain),
+                "boundary_arrest": bool(self.hold_gain < 0.05),
             }
             return qd
+
+        self.phase1_stall = 0.0
 
         if self.first_fov_time is None:
             self.first_fov_time = float(obs.t_now)
@@ -451,15 +494,70 @@ class ProprioceptiveVisualGovernor:
         blur_gain = (0.65 + 0.35 * fovea_w) * (1.0 - 0.15 * defocus_b)
         k = self.k_scale * blur_gain * (self.c / max(d_eff, 1e-4))
         r = float(np.linalg.norm(e_pred))
-        w_prox_vis = np.array([1.0, 1.0, 0.95, 0.72, 0.55], float)
-        JWJ = (J_eff * w_prox_vis) @ J_eff.T + (self.lam ** 2) * np.eye(3)
-        qd_vis = -k * w_prox_vis * (J_eff.T @ np.linalg.solve(JWJ, e_pred)) if r > self.eps_px else np.zeros(5)
+        ext_stretch = 0.0
+        if self._elbow_ext_sign != 0.0 and float(e_pred[2]) > 0.0:
+            ext_stretch = float(np.clip(((-self._elbow_ext_sign * float(psi[2])) - 0.72) / 0.20, 0.0, 1.0))
+        e_solve = np.array([e_pred[0], e_pred[1], e_pred[2] * (1.0 - ext_stretch * ext_stretch)], float)
+        r_solve = float(np.linalg.norm(e_solve))
+        wrist_scale = 1.0 - 0.92 * ext_stretch
+        w_act = np.array([1.0, 1.0, 0.95, 0.72 * wrist_scale, 0.55 * wrist_scale], float)
+        lam_eff = self.lam + 24.0 * (ext_stretch * ext_stretch)
+        JWJ_1 = (J_eff * w_act) @ J_eff.T + (lam_eff ** 2) * np.eye(3)
+        y1 = np.linalg.solve(JWJ_1, e_solve) if r_solve > self.eps_px else np.zeros(3)
+        sat_joints = 0
+        if self.use_proprio:
+            q_tent = -(w_act * (J_eff.T @ y1))
+            for j in range(5):
+                if abs(float(psi[j])) > 0.78 and float(psi[j]) * float(q_tent[j]) > 0.0:
+                    s_lim = float(np.clip((abs(float(psi[j])) - 0.78) / 0.14, 0.0, 1.0))
+                    w_act[j] *= (1.0 - s_lim) ** 2
+                    if s_lim > 0.65:
+                        sat_joints += 1
+        JWJ_2 = (J_eff * w_act) @ J_eff.T + (lam_eff ** 2) * np.eye(3)
+        y2 = np.linalg.solve(JWJ_2, e_solve) if r_solve > self.eps_px else np.zeros(3)
+        qd_vis = -k * w_act * (J_eff.T @ y2) if r_solve > self.eps_px else np.zeros(5)
+        if self._elbow_ext_sign != 0.0 and ext_stretch > 0.85 and (-self._elbow_ext_sign * float(psi[2])) < 0.92:
+            if self._elbow_ext_sign < 0.0:
+                qd_vis[2] = min(float(qd_vis[2]), -0.35)
+            else:
+                qd_vis[2] = max(float(qd_vis[2]), 0.35)
+        if ext_stretch > 0.65:
+            qd_vis[3:] += -1.8 * ext_stretch * psi[3:]
         mx_v = float(np.max(np.abs(qd_vis)))
         if mx_v > self.qmax_vis:
             qd_vis *= self.qmax_vis / mx_v
 
+        r_bar = float(np.linalg.norm(e_bar))
+        r_ang = float(math.hypot(float(e_bar[0]), float(e_bar[1])))
+        at_boundary = (ext_stretch > 0.80) or (sat_joints >= 2) or (sat_joints >= 1 and r_ang < 22.0)
+        if self.held_e_bar is not None:
+            if float(np.linalg.norm(e_bar - self.held_e_bar)) > 30.0:
+                self.held_e_bar = None
+                self.hold_gain = 1.0
+                self.stall_time = 0.0
+                self.best_r_boundary = r_bar
+        if self.alpha > 0.90 and r_bar > 28.0 and at_boundary and float(obs.t_now) > 0.85:
+            metric_now = r_ang if ext_stretch > 0.80 else r_bar
+            if metric_now < self.best_r_boundary - 1.2:
+                self.best_r_boundary = metric_now
+                self.stall_time = max(0.0, self.stall_time - 2.0 * dt_step)
+            else:
+                self.stall_time += dt_step
+            wrists_centered = float(np.max(np.abs(psi[3:]))) < 0.35
+            if (self.stall_time > 0.28 and (ext_stretch <= 0.70 or wrists_centered)) or (
+                ext_stretch > 0.85 and r_ang < 7.0 and wrists_centered and self.stall_time > 0.12
+            ):
+                self.hold_gain = max(0.0, self.hold_gain - dt_step / 0.15)
+                if self.hold_gain < 0.05 and self.held_e_bar is None:
+                    self.held_e_bar = e_bar.copy()
+        elif r_bar <= 28.0:
+            self.hold_gain = 1.0
+            self.stall_time = 0.0
+            self.best_r_boundary = min(self.best_r_boundary, r_bar)
+
         qd_prop = self._regional_launch(obs, psi, s_prop, J_rbf, s_tgt) if self.alpha < 0.999 else np.zeros(5)
-        qd = self._apply_limit_damping((1.0 - self.alpha) * qd_prop + self.alpha * qd_vis, psi)
+        qd = self._apply_limit_damping(((1.0 - self.alpha) * qd_prop + self.alpha * qd_vis) * self.hold_gain, psi)
+        qd = np.where(np.abs(qd) < 1e-3, 0.0, qd)
 
         self.last_qd = qd
         self.e_obs = e_bar.copy()
@@ -480,6 +578,8 @@ class ProprioceptiveVisualGovernor:
             "delta_obs": dl,
             "delta_eff": d_eff,
             "L": self.L,
+            "hold_gain": float(self.hold_gain),
+            "boundary_arrest": bool(self.hold_gain < 0.05),
         }
         return qd
 

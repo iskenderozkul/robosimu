@@ -1,4 +1,4 @@
-# robosimu — Two-Phase Proprioceptive–Visual Reaching Benchmark (`v1.3.0`)
+# robosimu — Two-Phase Proprioceptive–Visual Reaching Benchmark (`v1.3.1`)
 
 [![tests](https://github.com/iskenderozkul/robosimu/actions/workflows/tests.yml/badge.svg)](https://github.com/iskenderozkul/robosimu/actions/workflows/tests.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -22,7 +22,7 @@
 
 `robosimu`, altı eksenli endüstriyel ve anatomik kısıtlı insansı manipülatörler için katı cisim dinamiği, motor-sürücü modelleri, benmerkezli stereo görü, örneklenmiş veri $1/e$ hız yönetimi analizi ve açık kaynaklı kıyaslama paketini içerir.
 
-Bu sürümle (`v1.3.0`) birlikte sistem üç net akademik grupta yapılandırılmıştır:
+Bu sürümle (`v1.3.1`) birlikte sistem üç net akademik grupta yapılandırılmıştır:
 
 1. **Önerilen Model (Proposed): `PV-Governor`** ([`robosimu/proprioceptive_governor.py`](robosimu/proprioceptive_governor.py), kod anahtarı `pvg`)
    - **Faz 1 (19 Bölgeli Özduyumsal Kalkış):** El kameraların görüş alanı (FOV) dışında iken (ör. gövde yanında sarkık `hanging_natural`, baş üstü `reach_high`, yan koruma `side_guard` veya yakın kafa/düşük bölgeler), eklem açıklık sınırlarına yakın karesel biçimde artan ($d_0 = 0{,}20$, $\beta_{\mathrm{mid}} = 0{,}25$, $p = 2{,}0$) **kaba, 4-bit nicelenmiş eklem-sınırı gerilimi** $\psi(q) \in [-1, 1]^5$ ([`robosimu/proprioception.py`](robosimu/proprioception.py)) ve **19 bölgeli** (6 eksenli kolda 12 bölgeli) gelişimsel **Bölgesel Bedensel–Görsel Şema** ($s_a, \psi_a, J_a$) ile hedefin gövde-optik bölgesine uygun özduyumsal hedefi $\psi_{\mathrm{goal}}(s_{\mathrm{tgt}})$ seçerek kolu doğrudan görüş konisine taşır. Eklem açısı (rad/derece), analitik Jacobian, metrik dünya koordinatı veya gerçek gecikme bilgisi kontrolcüye **verilmez**.
@@ -117,10 +117,10 @@ In [`robosimu/margin.py`](robosimu/margin.py) and [`scripts/nonoscillation_bound
 ### Key Experiment E6 Findings (`reports/E6/e6_proprioceptive_benchmark.md`)
 
 1. **Out-of-FOV Autonomous Acquisition (E6a — Human-Scale Arm, `enforce_fov=True`, 10 paired seeds):**
-   - `PV-Governor (Proposed)` achieves **10/10 FOV acquisition** ($T_{\mathrm{FOV}} = 0.32\text{–}1.24\ \mathrm{s}$) and **10/10 settling** across all evaluated out-of-FOV postures (`hanging_natural`, `reach_high`, `side_guard`, `shelf_pre_reach`) at 60 and 120 ms delay, with **0.03–0.18 % mean overshoot** and **$0.46\text{–}0.67\ \mathrm{mm}$ final error**.
+   - `PV-Governor (Proposed)` achieves **10/10 FOV acquisition** ($T_{\mathrm{FOV}} = 0.32\text{–}1.21\ \mathrm{s}$) and **10/10 settling** across all evaluated out-of-FOV postures (`hanging_natural`, `reach_high`, `side_guard`, `shelf_pre_reach`) at 60 and 120 ms delay, with **0.03–0.18 % mean overshoot** and **$0.46\text{–}0.67\ \mathrm{mm}$ final error**.
    - Without proprioception, `Visual-Only 1/e Governor (Ablation)` remains **0/10** across every out-of-FOV posture ($e_f = 340\text{–}761\ \mathrm{mm}$).
    - On the 5-sector 3D workspace benchmark (E6d; `desk_front`, `shelf_high`, `overhead_left`, `low_pick`, `close_head`), `PV-Governor` settles **50/50** across all sectors ($T_s = 1.64\text{–}3.00\ \mathrm{s}$, $e_f = 0.11\text{–}0.65\ \mathrm{mm}$), whereas `pg` is **0/50** and `pvg_no_gaze` fails completely on `overhead_left` (**0/10**, $589.66\ \mathrm{mm}$) and `close_head` (**0/10**, $531.65\ \mathrm{mm}$).
-   - **Human Urgency / Speed–Accuracy Tradeoff (E6e — 5 Tiers, 10 seeds):** `reflex` ($20\ \mathrm{mm}$ band, $T_{\mathrm{tol}} = 0.81\ \mathrm{s}$, $v_{\mathrm{peak}} = 1.76\ \mathrm{m/s}$, OS 19.04 %, $e_f = 2.61\ \mathrm{mm}$) $\rightarrow$ `fast` ($0.96\ \mathrm{s}$, $1.71\ \mathrm{m/s}$, 0.83 %) $\rightarrow$ `normal` ($1.21\ \mathrm{s}$, $1.03\ \mathrm{m/s}$, 0.04 %) $\rightarrow$ `careful` ($1.77\ \mathrm{s}$, $0.66\ \mathrm{m/s}$, 0.03 %) $\rightarrow$ `precision` ($2.90\ \mathrm{s}$, $0.42\ \mathrm{m/s}$, 0.03 %, $e_f = 0.27\ \mathrm{mm}$).
+   - **Human Urgency / Speed–Accuracy Tradeoff (E6e — 5 Tiers, 10 seeds):** `reflex` ($20\ \mathrm{mm}$ band, $T_{\mathrm{tol}} = 0.81\ \mathrm{s}$, $v_{\mathrm{peak}} = 1.76\ \mathrm{m/s}$, OS 19.04 %, $e_f = 2.61\ \mathrm{mm}$) $\rightarrow$ `fast` ($0.96\ \mathrm{s}$, $1.71\ \mathrm{m/s}$, 0.83 %) $\rightarrow$ `normal` ($1.21\ \mathrm{s}$, $1.03\ \mathrm{m/s}$, 0.04 %) $\rightarrow$ `careful` ($1.77\ \mathrm{s}$, $0.66\ \mathrm{m/s}$, 0.03 %) $\rightarrow$ `precision` ($2.90\ \mathrm{s}$, $0.42\ \mathrm{m/s}$, 0.03 %, $e_f = 0.28\ \mathrm{mm}$).
 2. **Encoder-Free Speed & Delay Robustness (E6b — Six-Axis Arm, 30–200 ms, 24 reaches per delay):**
 
 | Delay | PV-Governor (Proposed) | Visual-Only 1/e (`pg`, Ablation) | Oracle 1/e (Variant) | PID @30 ms (Baseline) |
@@ -131,7 +131,7 @@ In [`robosimu/margin.py`](robosimu/margin.py) and [`scripts/nonoscillation_bound
 | 150 ms | **24/24**, $T_s = 0.86\ \mathrm{s}$, max OS 8.31 % | 23/24, $2.38\ \mathrm{s}$, 0.82 % | 24/24, $0.99\ \mathrm{s}$, 3.72 % | 0/24, $5.00\ \mathrm{s}$, 211.09 % |
 | 200 ms | **24/24**, $T_s = 0.94\ \mathrm{s}$, max OS 7.72 % | 22/24, $2.78\ \mathrm{s}$, 0.46 % | 24/24, $1.28\ \mathrm{s}$, 3.01 % | 0/24, $5.00\ \mathrm{s}$, 266.43 % |
 
-Across 30–200 ms, `PV-Governor` settles **1.21–2.96× faster** than `Visual-Only 1/e Governor` while eliminating all unsettled tails (`24/24` across every latency). In the human-scale S1/S2 protocol (`retracted_compact`), it achieves $T_s = 1.38 \pm 0.01\ \mathrm{s}$ vs $2.50 \pm 0.01\ \mathrm{s}$ at 60 ms and $1.57 \pm 0.03\ \mathrm{s}$ vs $3.00 \pm 0.03\ \mathrm{s}$ at 120 ms ($p = 0.0001$, paired permutation test).
+Across 30–200 ms, `PV-Governor` settles **1.21–2.84× faster** than `Visual-Only 1/e Governor` while eliminating all unsettled tails (`24/24` across every latency). In the human-scale S1/S2 protocol (`retracted_compact`), it achieves $T_s = 1.38 \pm 0.01\ \mathrm{s}$ vs $2.50 \pm 0.01\ \mathrm{s}$ at 60 ms and $1.57 \pm 0.03\ \mathrm{s}$ vs $3.00 \pm 0.03\ \mathrm{s}$ at 120 ms ($p = 0.0001$, paired permutation test).
 
 ### Repository Layout
 
