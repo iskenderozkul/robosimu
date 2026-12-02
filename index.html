@@ -24,10 +24,10 @@
 </head>
 <body>
 <main>
-  <h1>robosimu</h1>
-  <p class="sub">Enkodersiz, metrik derinliksiz ve gecikme bilgisi olmadan görsel uzanma — yalnız piksel + zaman damgası.<br>
-  Oracle-free visual reaching from pixels and timestamps alone.</p>
-  <div class="eq">k = (1/e) / δ<sub>eff</sub>, &nbsp; δ<sub>eff</sub> = δ<sub>obs</sub> + L + (n−1)T/2 + T/2</div>
+  <h1>robosimu <span style="font-size:1rem;color:var(--muted);font-weight:400;">v1.3.1</span></h1>
+  <p class="sub">Yüksek seviyede enkodersiz, insansı iki evreli görsel-motor uzanma kıyaslaması.<br>
+  Two-phase human-like robotic reaching benchmark without high-level metric encoders.</p>
+  <div class="eq">k = κ · b<sub>blur</sub> · (1/e) / δ<sub>eff</sub>, &nbsp; δ<sub>eff</sub> = (1 − γ<sub>ec</sub>)δ<sub>obs</sub> + L<sub>0</sub> + (n−1)T/2 + h<sub>hold</sub>/2</div>
 
   <div class="grid">
     <a class="card" href="figures/human_arm_workbench_en.html">
@@ -40,20 +40,11 @@
       <h2>İnsansı kol 3B laboratuvarı</h2>
       <p>Önerilen PV-Governor (19 bölgeli özduyumsal kalkış + foveal/odak-dışı 1/e görsel odaklanma), 6 mm insansı lens, 5 aciliyet sınıfı, S1–S10 kıyaslama ve canlı parametre penceresi.</p>
     </a>
-    <a class="card" href="figures/arm_viewer.html">
-      <div class="tag">3B · 6 eksen / 6-axis</div>
-      <h2>Altı eksenli kol görüntüleyici · Six-axis arm viewer</h2>
-      <p>Eklem kaydırıcıları ve kayıtlı uzanma; makalenin ana robotu.</p>
-    </a>
-    <a class="card" href="figures/v5_oracle_free_lab.html">
-      <div class="tag">2B · öğretim / teaching</div>
-      <h2>Oracle'sız 1/e laboratuvarı · Oracle-free 1/e lab</h2>
-      <p>Gecikme terimi, öğrenilen servo gecikmesi, Broyden ve c kazancını açıp kapatarak ablasyonu canlı görün.</p>
-    </a>
   </div>
 
   <footer>
-    Kod ve veri / code and data: <a href="https://github.com/iskenderozkul/robosimu">github.com/iskenderozkul/robosimu</a> · MIT ·
+    Associated manuscript (under review): <em>Two-phase human-like robotic reaching via coarse end-range proprioception and delay-derived speed governance: sampled-data analysis and simulation benchmark</em> (İ. Özkul, 2026).<br>
+    Kod ve veri / code &amp; data: <a href="https://github.com/iskenderozkul/robosimu">github.com/iskenderozkul/robosimu</a> · MIT ·
     Yalnız simülasyon; donanım doğrulaması iddia edilmez / simulation only, no hardware claim.
   </footer>
 </main>
