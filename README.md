@@ -23,10 +23,10 @@
 > **Türkçe Not:** Bu depo, **İskender Özkul** tarafından hazırlanan *"Two-phase human-like robotic reaching via coarse end-range proprioception and delay-derived speed governance: sampled-data analysis and simulation benchmark"* başlıklı ve **hakem değerlendirmesi altında (henüz yayımlanmamış)** makalenin resmi açık kaynak simülasyon ve tekrarlanabilirlik deposudur; akademik çalışmalarda yukarıdaki künye ile atıf yapılabilir.
 
 > ### Interactive 3D Visuomotor Workbenches (No Installation)
-> **English:** https://iskenderozkul.github.io/robosimu/figures/human_arm_workbench_en.html
-> **Türkçe:** https://iskenderozkul.github.io/robosimu/figures/human_arm_workbench.html
->
-> All interactive demos: **https://iskenderozkul.github.io/robosimu/** · Mirror: [raw.githack](https://raw.githack.com/iskenderozkul/robosimu/main/figures/human_arm_workbench_en.html)
+> - **English:** https://iskenderozkul.github.io/robosimu/figures/human_arm_workbench_en.html
+> - **Türkçe:** https://iskenderozkul.github.io/robosimu/figures/human_arm_workbench.html
+> - **All interactive demos:** https://iskenderozkul.github.io/robosimu/
+> - **Mirror:** [raw.githack](https://raw.githack.com/iskenderozkul/robosimu/main/figures/human_arm_workbench_en.html)
 
 [![3D workbench screenshot](figures/workbench_screenshot.png)](https://iskenderozkul.github.io/robosimu/figures/human_arm_workbench_en.html)
 
