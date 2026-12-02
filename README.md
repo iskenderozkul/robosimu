@@ -4,6 +4,24 @@
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![3D demo](https://img.shields.io/badge/3D%20simulation-open%20in%20browser-8c3b1f)](https://iskenderozkul.github.io/robosimu/figures/human_arm_workbench_en.html)
 
+> ### Associated Manuscript (Under Review) & Citation
+> **Title:** *Two-phase human-like robotic reaching via coarse end-range proprioception and delay-derived speed governance: sampled-data analysis and simulation benchmark*  
+> **Author:** İskender Özkul (Mersin University)  
+> **Status:** Submitted for publication and currently **under peer review** (not yet published).
+>
+> This repository hosts the official open-source simulation framework, benchmark suite (`v1.3.1`), and reproducibility artifacts for the manuscript above. If you use or reference this code, benchmark data, or methodology in academic work, please cite the manuscript under review:
+>
+> ```bibtex
+> @misc{ozkul2026robosimu,
+>   author = {Özkul, İskender},
+>   title  = {Two-phase human-like robotic reaching via coarse end-range proprioception and delay-derived speed governance: sampled-data analysis and simulation benchmark},
+>   year   = {2026},
+>   note   = {Manuscript submitted for publication (under review); companion software: robosimu v1.3.1, \url{https://github.com/iskenderozkul/robosimu}}
+> }
+> ```
+>
+> **Türkçe Not:** Bu depo, **İskender Özkul** tarafından hazırlanan *"Two-phase human-like robotic reaching via coarse end-range proprioception and delay-derived speed governance: sampled-data analysis and simulation benchmark"* başlıklı ve **hakem değerlendirmesi altında (henüz yayımlanmamış)** makalenin resmi açık kaynak simülasyon ve tekrarlanabilirlik deposudur; akademik çalışmalarda yukarıdaki künye ile atıf yapılabilir.
+
 > ### Interactive 3D Visuomotor Workbenches (No Installation)
 > **English:** https://iskenderozkul.github.io/robosimu/figures/human_arm_workbench_en.html
 > **Türkçe:** https://iskenderozkul.github.io/robosimu/figures/human_arm_workbench.html
