@@ -320,7 +320,7 @@ class LqrCartesian:
     model-based comparator.  Its acceleration command is integrated to the
     velocity command, so it carries the extra phase lag that a real LQR
     velocity servo would have.  The default weights (q_pos = 9, q_vel = 0.5,
-    r = 0.01) put the gains at k1 = 30.0, k2 = 12.45, chosen to minimise
+    r = 0.01) put the gains at k1 = 30.0 s^-2, k2 = 10.49 s^-1, chosen to minimise
     movement time at the nominal 30 ms delay with penetration below 4 mm
     (reports/baseline_tuning.md); the gains are then frozen for every condition.
     """
