@@ -198,13 +198,13 @@ def main(md_path):
     if e6s_path.exists() and "Table: Table 15." in md:
         e6s = json.loads(e6s_path.read_text(encoding="utf-8"))["suites"]
         cn15s = {
-            "Visual-only 1/e (abl.)": "pg",
-            "No gaze bias (abl.)": "pvg_no_gaze",
-            "No efference copy (abl.)": "pvg_no_ec",
-            "Degraded 3-bit deadzone (abl.)": "pvg_coarse3bit",
+            "Visual-only 1/e": "pg",
+            "No gaze bias": "pvg_no_gaze",
+            "No efference copy": "pvg_no_ec",
+            "Degraded 3-bit": "pvg_coarse3bit",
             "Oracle 1/e (var.)": "governor",
             "PID @30 ms (base.)": "pid30",
-            "Retuned P* k=1.5 (base.)": "fixed_tuned",
+            "Retuned P* (base.)": "fixed_tuned",
         }
         cur_s = None
         for c in table(md, 15):
@@ -224,7 +224,8 @@ def main(md_path):
         e6f = {(r["target"], r["controller"]): r for r in json.loads(e6f_path.read_text(encoding="utf-8"))["rows"]}
         cn16 = {
             "PV-Governor (proposed)": "pvg",
-            "Unprojected PVG (abl.)": "pvg_unproj",
+            "Projection only (no arrest)": "pvg_proj_only",
+            "Unprojected + unarrested PVG": "pvg_unproj",
             "Visual-only 1/e (abl.)": "pg",
         }
         cur_t = None

@@ -122,6 +122,7 @@ class ProprioceptiveVisualGovernor:
         use_gaze_bias: bool = True,
         use_efference_copy: bool = True,
         use_boundary_projection: bool = True,
+        use_boundary_arrest: bool = True,
         gamma_ec: float = 0.55,
         c: float = 1.0 / math.e,
         nwin: int = 6,
@@ -189,6 +190,7 @@ class ProprioceptiveVisualGovernor:
         self.use_gaze_bias = bool(use_gaze_bias)
         self.use_efference_copy = bool(use_efference_copy)
         self.use_boundary_projection = bool(use_boundary_projection)
+        self.use_boundary_arrest = bool(use_boundary_arrest)
         self.gamma_ec = float(gamma_ec)
         self.c = float(c)
         self.nwin = int(nwin)
@@ -419,7 +421,7 @@ class ProprioceptiveVisualGovernor:
             if self.alpha <= 1e-4:
                 self.buf = []
             stop_cnt = int(np.sum(np.abs(psi) > 0.82))
-            if self.use_boundary_projection and float(obs.t_now) > 1.2 and stop_cnt > 0:
+            if self.use_boundary_projection and self.use_boundary_arrest and float(obs.t_now) > 1.2 and stop_cnt > 0:
                 psi_err = float(np.sum(np.abs(psi - psi_goal)))
                 if psi_err < self.phase1_best_err - 0.02:
                     self.phase1_best_err = psi_err
@@ -547,7 +549,7 @@ class ProprioceptiveVisualGovernor:
                     self.hold_gain = 1.0
                     self.stall_time = 0.0
                     self.best_r_boundary = r_bar
-            if self.alpha > 0.90 and r_bar > 28.0 and at_boundary and float(obs.t_now) > 0.85:
+            if self.use_boundary_arrest and self.alpha > 0.90 and r_bar > 28.0 and at_boundary and float(obs.t_now) > 0.85:
                 metric_now = r_ang if ext_stretch > 0.80 else r_bar
                 if metric_now < self.best_r_boundary - 1.2:
                     self.best_r_boundary = metric_now
@@ -561,7 +563,7 @@ class ProprioceptiveVisualGovernor:
                     self.hold_gain = max(0.0, self.hold_gain - dt_step / 0.15)
                     if self.hold_gain < 0.05 and self.held_e_bar is None:
                         self.held_e_bar = e_bar.copy()
-            elif r_bar <= 28.0:
+            elif (not self.use_boundary_arrest) or r_bar <= 28.0:
                 self.hold_gain = 1.0
                 self.stall_time = 0.0
                 self.best_r_boundary = min(self.best_r_boundary, r_bar)

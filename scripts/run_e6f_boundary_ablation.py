@@ -49,14 +49,25 @@ def main() -> None:
             pixel_noise_px=0.35, disparity_noise_px=0.35,
         )
         zones, L0, B_gaze = calibrate_developmental_schema(hm, st)
-        for cname in ("pvg", "pvg_unproj", "pg"):
+        for cname in ("pvg", "pvg_proj_only", "pvg_unproj", "pg"):
             errs, min_errs, qds, drifts = [], [], [], []
-            fov_ok, arrested = 0, 0
+            fov_ok, arrested, speed_stationary = 0, 0, 0
             for seed in range(10):
                 if cname == "pvg":
-                    ctrl = ProprioceptiveVisualGovernor(anchors=zones, L0=L0, B_gaze=B_gaze, focal_px=580.0, use_boundary_projection=True)
+                    ctrl = ProprioceptiveVisualGovernor(
+                        anchors=zones, L0=L0, B_gaze=B_gaze, focal_px=580.0,
+                        use_boundary_projection=True, use_boundary_arrest=True,
+                    )
+                elif cname == "pvg_proj_only":
+                    ctrl = ProprioceptiveVisualGovernor(
+                        anchors=zones, L0=L0, B_gaze=B_gaze, focal_px=580.0,
+                        use_boundary_projection=True, use_boundary_arrest=False,
+                    )
                 elif cname == "pvg_unproj":
-                    ctrl = ProprioceptiveVisualGovernor(anchors=zones, L0=L0, B_gaze=B_gaze, focal_px=580.0, use_boundary_projection=False)
+                    ctrl = ProprioceptiveVisualGovernor(
+                        anchors=zones, L0=L0, B_gaze=B_gaze, focal_px=580.0,
+                        use_boundary_projection=False, use_boundary_arrest=False,
+                    )
                 else:
                     ctrl = PerceptualGovernor()
                 res = simulate_reach(
@@ -75,9 +86,13 @@ def main() -> None:
                 min_errs.append(mef)
                 qds.append(t_qd)
                 drifts.append(t_drift)
-                if bool(res.metrics.get("fov_acquired", getattr(ctrl, "first_fov_time", None) is not None)):
+                in_fov = bool(res.metrics.get("fov_acquired", getattr(ctrl, "first_fov_time", None) is not None))
+                is_still = (t_qd < 0.02 and t_drift < 2.0)
+                if in_fov:
                     fov_ok += 1
-                if t_qd < 0.02 and t_drift < 2.0:
+                if is_still:
+                    speed_stationary += 1
+                if in_fov and is_still:
                     arrested += 1
             row = {
                 "target": tname,
@@ -86,6 +101,7 @@ def main() -> None:
                 "n": 10,
                 "fov_acquired": fov_ok,
                 "arrested_count": arrested,
+                "speed_stationary_count": speed_stationary,
                 "final_error_mm_mean": round(float(np.mean(errs)), 2),
                 "final_error_mm_sd": round(float(np.std(errs, ddof=1)), 2),
                 "min_error_mm_mean": round(float(np.mean(min_errs)), 2),
@@ -93,19 +109,20 @@ def main() -> None:
                 "tail_drift_mm_mean": round(float(np.mean(drifts)), 2),
             }
             rows.append(row)
-            print(f"E6f {tname:18s} {cname:10s}: fov={fov_ok}/10 arrest={arrested}/10 ef={row['final_error_mm_mean']:6.2f}mm tail_qd={row['tail_max_qd_rads_mean']:.4f} drift={row['tail_drift_mm_mean']:5.2f}mm")
+            print(f"E6f {tname:18s} {cname:13s}: fov={fov_ok}/10 b_arrest={arrested}/10 (still={speed_stationary}/10) ef={row['final_error_mm_mean']:7.2f}mm tail_qd={row['tail_max_qd_rads_mean']:.4f} drift={row['tail_drift_mm_mean']:5.2f}mm")
 
     out_dir = ROOT / "reports" / "E6"
     (out_dir / "e6f_boundary_ablation.json").write_text(json.dumps({"rows": rows}, indent=2), encoding="utf-8")
     md_lines = [
         "# Experiment E6f: Unreachable-Boundary Projected DLS & Stagnation Arrest Ablation",
         "",
-        "| Target | Controller | FOV | Arrested | $e_f$ (mm) | Tail $\\max|\\dot q|$ (rad s$^{-1}$) | Tail drift (mm) |",
+        "| Target | Controller | FOV | Boundary arrest | $e_f$ (mm) | Tail $\\max|\\dot q|$ (rad s$^{-1}$) | Tail drift (mm) |",
         "|---|---|---:|---:|---:|---:|---:|",
     ]
     for r in rows:
+        b_str = f"{r['arrested_count']}/10" if r["controller"] != "pg" else "0/10 (no FOV)"
         md_lines.append(
-            f"| `{r['target']}` | `{r['controller']}` | {r['fov_acquired']}/10 | {r['arrested_count']}/10 | "
+            f"| `{r['target']}` | `{r['controller']}` | {r['fov_acquired']}/10 | {b_str} | "
             f"{r['final_error_mm_mean']:.2f} ± {r['final_error_mm_sd']:.2f} | {r['tail_max_qd_rads_mean']:.4f} | {r['tail_drift_mm_mean']:.2f} |"
         )
     (out_dir / "e6f_boundary_ablation.md").write_text("\n".join(md_lines) + "\n", encoding="utf-8")
