@@ -29,3 +29,12 @@ abstract: >-
   end-range proprioception with egocentric stereo vision and sampled-data 1/e
   latency governance, alongside ablation variants, classical baselines, and
   interactive browser-based 3D workbenches.
+preferred-citation:
+  type: article
+  authors:
+    - family-names: "Ozkul"
+      given-names: "Iskender"
+      orcid: "https://orcid.org/0000-0003-4255-0564"
+  title: "Two-phase human-like robotic reaching via coarse end-range proprioception and delay-derived speed governance: sampled-data analysis and simulation benchmark"
+  year: 2026
+  notes: "Manuscript submitted for publication (currently under peer review; not yet published)."
