@@ -18,7 +18,7 @@ from .proprioceptive_governor import (
 )
 from .simulator import SimConfig, ReachResult, simulate_reach
 
-__version__ = "1.1.0"
+__version__ = "1.3.0"
 
 __all__ = [
     "ArmModel", "Link", "MotorSpec", "load_model", "model_from_dict", "validate_data",

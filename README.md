@@ -1,4 +1,4 @@
-# robosimu — Two-Phase Proprioceptive–Visual Reaching Benchmark (`v1.1.0`)
+# robosimu — Two-Phase Proprioceptive–Visual Reaching Benchmark (`v1.3.0`)
 
 [![tests](https://github.com/iskenderozkul/robosimu/actions/workflows/tests.yml/badge.svg)](https://github.com/iskenderozkul/robosimu/actions/workflows/tests.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -22,14 +22,15 @@
 
 `robosimu`, altı eksenli endüstriyel ve anatomik kısıtlı insansı manipülatörler için katı cisim dinamiği, motor-sürücü modelleri, benmerkezli stereo görü, örneklenmiş veri $1/e$ hız yönetimi analizi ve açık kaynaklı kıyaslama paketini içerir.
 
-Bu sürümle (`v1.1.0`) birlikte sistem üç net akademik grupta yapılandırılmıştır:
+Bu sürümle (`v1.3.0`) birlikte sistem üç net akademik grupta yapılandırılmıştır:
 
 1. **Önerilen Model (Proposed): `PV-Governor`** ([`robosimu/proprioceptive_governor.py`](robosimu/proprioceptive_governor.py), kod anahtarı `pvg`)
-   - **Faz 1 (Bölgesel Özduyumsal Kalkış):** El kameraların görüş alanı (FOV) dışında iken (ör. gövde yanında sarkık `hanging_natural`, baş üstü `reach_high` veya karşı-taraf uzanma), eklem açıklık sınırlarına yakın karesel biçimde artan ($d_0 = 0{,}20$, $\beta_{\mathrm{mid}} = 0{,}25$, $p = 2{,}0$) **kaba, 4-bit nicelenmiş eklem-sınırı gerilimi** $\psi(q) \in [-1, 1]^5$ ([`robosimu/proprioception.py`](robosimu/proprioception.py)) ve 16 bölgeli (6 eksenli kolda 12 bölgeli) gelişimsel **Bölgesel Bedensel–Görsel Şema** ($s_a, \psi_a, J_a$) ile hedefin gövde-optik bölgesine uygun özduyumsal hedefi $\psi_{\mathrm{goal}}(s_{\mathrm{tgt}})$ seçerek kolu doğrudan görüş konisine taşır. Eklem açısı (rad/derece), analitik Jacobian, metrik dünya koordinatı veya gerçek gecikme bilgisi kontrolcüye **verilmez**.
-   - **Faz 2 (Görsel $1/e$ Kapanış + Eferans Kopyası Telafisi):** El kadraja girdiğinde histerezisli güven geçişiyle $\alpha(t)$ ($\tau_{\mathrm{blend}} = 0{,}10\ \mathrm{s}$, $\tau_{\mathrm{decay}} = 0{,}22\ \mathrm{s}$), postüre göre RBF ($\sigma_\psi = 0{,}38$) ile enterpole edilen öğrenilmiş gövde-optik görüntü Jacobian'ı $\hat J(\psi)$ ve paket zaman damgalarından ölçülen artık gecikme üzerine kurulu hız yasasına geçer:
+   - **Faz 1 (19 Bölgeli Özduyumsal Kalkış):** El kameraların görüş alanı (FOV) dışında iken (ör. gövde yanında sarkık `hanging_natural`, baş üstü `reach_high`, yan koruma `side_guard` veya yakın kafa/düşük bölgeler), eklem açıklık sınırlarına yakın karesel biçimde artan ($d_0 = 0{,}20$, $\beta_{\mathrm{mid}} = 0{,}25$, $p = 2{,}0$) **kaba, 4-bit nicelenmiş eklem-sınırı gerilimi** $\psi(q) \in [-1, 1]^5$ ([`robosimu/proprioception.py`](robosimu/proprioception.py)) ve **19 bölgeli** (6 eksenli kolda 12 bölgeli) gelişimsel **Bölgesel Bedensel–Görsel Şema** ($s_a, \psi_a, J_a$) ile hedefin gövde-optik bölgesine uygun özduyumsal hedefi $\psi_{\mathrm{goal}}(s_{\mathrm{tgt}})$ seçerek kolu doğrudan görüş konisine taşır. Eklem açısı (rad/derece), analitik Jacobian, metrik dünya koordinatı veya gerçek gecikme bilgisi kontrolcüye **verilmez**.
+   - **Faz 2 (Görsel $1/e$ Kapanış + Foveal/Odak Dışı Bulanıklık + Aciliyet Ölçeklemesi):** El kadraja girdiğinde histerezisli güven geçişiyle $\alpha(t)$ ($\tau_{\mathrm{blend}} = 0{,}10\ \mathrm{s}$, $\tau_{\mathrm{decay}} = 0{,}22\ \mathrm{s}$), postüre göre RBF ($\sigma_\psi = 0{,}38$) ile enterpole edilen öğrenilmiş gövde-optik görüntü Jacobian'ı $\hat J(\psi)$, **foveal-çevresel keskinlik ağırlığı** ($>15^\circ$ eksantriklikte yumuşak düşüş), **disparite-odak bulanıklığı** kazancı, **5 kademeli aciliyet profili** (`reflex` $\kappa = 1{,}50/e$'den `precision` $\kappa = 0{,}78/e$'ye) ve paket zaman damgalarından ölçülen artık gecikme üzerine kurulu hız yasasına geçer:
      ```
-     k = (1/e) / δ_eff ,    δ_eff = (1 − γ_ec) δ_obs + L + (n − 1)T/2 + h/2   (γ_ec = 0.55)
+     k = κ · b_blur · (1/e) / δ_eff ,    δ_eff = (1 − γ_ec) δ_obs + L + (n − 1)T/2 + h/2   (γ_ec = 0.55)
      ```
+   - **İnsan Gözüne En Yakın Ticari Lens (`★ 6 mm`):** İnteraktif 3B laboratuvarda 1/2.8" CMOS ($640\times480$) sensör üzerinde **6 mm düşük distorsiyonlu lens ($58^\circ\times45^\circ$, $f = 580\ \mathrm{px}$)**, 2.8 mm ($103^\circ\times85^\circ$) balıkgözü bozulması olmadan insanın ~55–60° merkezi binoküler örtüşme alanını en doğru biçimde temsil eden önerilen varsayılan olarak işaretlenmiştir (`4 mm` $79^\circ\times63^\circ$ ve `8 mm` $44^\circ\times34^\circ$ ile kıyaslı). Tezgâhlarda ayrıca genişletilmiş **S1–S10 Akademik Benchmark** ve taşınabilir **Canlı Parametre İzleyici (`#qwLiveParamWin`)** yer alır.
 2. **Varyantlar ve Ablasyonlar (Variants and Ablations):**
    - **Görsel-Tekil 1/e Yöneticisi (`pg`):** Özduyum olmadan yalnız piksel ve zaman damgası kullanan algısal ablasyon ([`robosimu/perceptual_governor.py`](robosimu/perceptual_governor.py)).
    - **PV-Governor Bileşen ve Sensör Ablasyonları:** Bakış önyargısız (`pvg_no_gaze`), eferans-kopya telafisiz (`pvg_no_ec`), ve 3-bit gürültülü saf ölü-bölge sensörlü (`pvg_coarse3bit`).
@@ -46,20 +47,21 @@ Gecikmeli integratörde $k\,\delta \le 1/e$ klasik salınımsızlık sınırıd�
 ### Deney E6 Temel Bulguları (`reports/E6/e6_proprioceptive_benchmark.md`)
 
 1. **Görüş Alanı Dışı Otonom Kazanım (E6a — İnsansı Kol, `enforce_fov=True`, 10 tohum):**
-   - `PV-Governor (Önerilen)`, `hanging_natural` (60/120 ms), `reach_high` (60 ms), `side_guard` (60/120 ms) ve `shelf_pre_reach` (60 ms) duruşlarının tamamında **10/10 FOV kazanımı** ($T_{\mathrm{FOV}} = 0{,}33\text{–}1{,}23\ \mathrm{s}$) ve **10/10 yerleşme** (%0,05–0,97 ortalama aşma; $e_f = 0{,}57\text{–}0{,}90\ \mathrm{mm}$) sağlar.
+   - `PV-Governor (Önerilen)`, `hanging_natural` (60/120 ms), `reach_high` (60 ms), `side_guard` (60/120 ms) ve `shelf_pre_reach` (60 ms) duruşlarının tamamında **10/10 FOV kazanımı** ($T_{\mathrm{FOV}} = 0{,}32\text{–}1{,}24\ \mathrm{s}$) ve **10/10 yerleşme** (%0,03–0,18 ortalama aşma; $e_f = 0{,}46\text{–}0{,}67\ \mathrm{mm}$) sağlar.
    - `Görsel-Tekil 1/e Yöneticisi (Ablasyon)` özduyum olmadan her görüş alanı dışı duruşta **0/10** ile kilitlenir ($e_f = 340\text{–}761\ \mathrm{mm}$).
-   - Çok bölgeli 3B çalışma alanı testinde (E6d; `desk_front`, `shelf_high`, `overhead_left`, `low_pick`), `PV-Governor` tüm sektörlerde **10/10** yerleşme ($e_f = 0{,}59\text{–}0{,}76\ \mathrm{mm}$) elde ederken tek-merkezli ablasyon (`pvg_no_gaze`) `shelf_high`'da 2/10 ve `overhead_left`'te 0/10 ($667{,}62\ \mathrm{mm}$) ile başarısız olur.
+   - 5 sektörlü 3B çalışma alanı testinde (E6d; `desk_front`, `shelf_high`, `overhead_left`, `low_pick`, `close_head`), `PV-Governor` tüm sektörlerde **50/50** yerleşme ($T_s = 1{,}64\text{–}3{,}00\ \mathrm{s}$, $e_f = 0{,}11\text{–}0{,}65\ \mathrm{mm}$) elde ederken `pg` **0/50**, `pvg_no_gaze` ise `overhead_left` (**0/10**, $589{,}66\ \mathrm{mm}$) ve `close_head` (**0/10**, $531{,}65\ \mathrm{mm}$) sektörlerinde başarısız olur.
+   - **İnsansı Aciliyet / Hız–Doğruluk Ödünleşimi (E6e — 5 Sınıf, 10 tohum):** `reflex` ($20\ \mathrm{mm}$ bant, $T_{\mathrm{tol}} = 0{,}81\ \mathrm{s}$, $v_{\mathrm{peak}} = 1{,}76\ \mathrm{m/s}$, aşma %19,04, $e_f = 2{,}61\ \mathrm{mm}$) $\rightarrow$ `fast` ($0{,}96\ \mathrm{s}$, $1{,}71\ \mathrm{m/s}$, %0,83) $\rightarrow$ `normal` ($1{,}21\ \mathrm{s}$, $1{,}03\ \mathrm{m/s}$, %0,04) $\rightarrow$ `careful` ($1{,}77\ \mathrm{s}$, $0{,}66\ \mathrm{m/s}$, %0,03) $\rightarrow$ `precision` ($2{,}90\ \mathrm{s}$, $0{,}42\ \mathrm{m/s}$, %0,03, $e_f = 0{,}27\ \mathrm{mm}$).
 2. **Enkodersiz Hız ve Gecikme Dayanıklılığı (E6b — 6 Eksenli Kol, 30–200 ms, her gecikmede 24 uzanma):**
 
 | Gecikme | PV-Governor (Önerilen) | Görsel-Tekil 1/e (`pg`, Ablasyon) | Oracle 1/e (Varyant) | PID @30 ms (Baseline) |
 |---|---:|---:|---:|---:|
-| 30 ms  | **24/24**, $T_s = 1{,}04\ \mathrm{s}$, maks. aşma %10,16 | 24/24, $1{,}26\ \mathrm{s}$, %3,44 | 22/24, $3{,}65\ \mathrm{s}$, %18,61 | 22/24, $4{,}04\ \mathrm{s}$, %34,26 |
-| 60 ms  | **24/24**, $T_s = 1{,}07\ \mathrm{s}$, maks. aşma %9,59 | 24/24, $1{,}55\ \mathrm{s}$, %2,63 | 24/24, $1{,}08\ \mathrm{s}$, %9,88 | 18/24, $4{,}70\ \mathrm{s}$, %60,47 |
-| 100 ms | **24/24**, $T_s = 0{,}95\ \mathrm{s}$, maks. aşma %9,00 | 24/24, $1{,}95\ \mathrm{s}$, %1,58 | 24/24, $0{,}64\ \mathrm{s}$, %5,28 | 3/24, $4{,}99\ \mathrm{s}$, %134,82 |
+| 30 ms  | **24/24**, $T_s = 1{,}04\ \mathrm{s}$, maks. aşma %10,15 | 24/24, $1{,}26\ \mathrm{s}$, %3,44 | 22/24, $3{,}65\ \mathrm{s}$, %18,61 | 22/24, $4{,}04\ \mathrm{s}$, %34,26 |
+| 60 ms  | **24/24**, $T_s = 1{,}02\ \mathrm{s}$, maks. aşma %9,59 | 24/24, $1{,}55\ \mathrm{s}$, %2,63 | 24/24, $1{,}08\ \mathrm{s}$, %9,88 | 18/24, $4{,}70\ \mathrm{s}$, %60,47 |
+| 100 ms | **24/24**, $T_s = 0{,}95\ \mathrm{s}$, maks. aşma %8,99 | 24/24, $1{,}95\ \mathrm{s}$, %1,58 | 24/24, $0{,}64\ \mathrm{s}$, %5,28 | 3/24, $4{,}99\ \mathrm{s}$, %134,82 |
 | 150 ms | **24/24**, $T_s = 0{,}86\ \mathrm{s}$, maks. aşma %8,31 | 23/24, $2{,}38\ \mathrm{s}$, %0,82 | 24/24, $0{,}99\ \mathrm{s}$, %3,72 | 0/24, $5{,}00\ \mathrm{s}$, %211,09 |
-| 200 ms | **24/24**, $T_s = 0{,}94\ \mathrm{s}$, maks. aşma %7,73 | 22/24, $2{,}78\ \mathrm{s}$, %0,46 | 24/24, $1{,}28\ \mathrm{s}$, %3,01 | 0/24, $5{,}00\ \mathrm{s}$, %266,43 |
+| 200 ms | **24/24**, $T_s = 0{,}94\ \mathrm{s}$, maks. aşma %7,72 | 22/24, $2{,}78\ \mathrm{s}$, %0,46 | 24/24, $1{,}28\ \mathrm{s}$, %3,01 | 0/24, $5{,}00\ \mathrm{s}$, %266,43 |
 
-`PV-Governor`, enkodersiz çalışırken `Visual-Only Governor` ablasyonuna göre **1,21–2,96 kat daha hızlı** yerleşir (insansı kolda S1/S2 senaryolarında da $1{,}25\ \mathrm{s}$ vs $2{,}50\ \mathrm{s}$ ve $1{,}42\ \mathrm{s}$ vs $3{,}00\ \mathrm{s}$, $p = 0{,}0001$).
+`PV-Governor`, enkodersiz çalışırken `Visual-Only Governor` ablasyonuna göre **1,21–2,96 kat daha hızlı** yerleşir (insansı kolda S1/S2 senaryolarında da $1{,}38\ \mathrm{s}$ vs $2{,}50\ \mathrm{s}$ ve $1{,}57\ \mathrm{s}$ vs $3{,}00\ \mathrm{s}$, $p = 0{,}0001$).
 
 ### Tek Komutla Yeniden Üretim
 
@@ -90,14 +92,15 @@ python scripts/make_v4_model_figures.py                                         
 
 ### Scope and Architecture
 
-`robosimu` is a dependency-light rigid-body simulation and reproducible visuomotor benchmarking suite for six-axis industrial and anatomically constrained human-scale arms. Version `1.1.0` unifies coarse regional & end-range proprioception with a 16-zone Regional Somatosensory–Visual Body-Zone Schema, trunk-optical coordinates, and sampled-data $1/e$ delay governance under a strict three-group taxonomy:
+`robosimu` is a dependency-light rigid-body simulation and reproducible visuomotor benchmarking suite for six-axis industrial and anatomically constrained human-scale arms. Version `1.3.0` unifies coarse regional & end-range proprioception with a **19-zone** Regional Somatosensory–Visual Body-Zone Schema, trunk-optical coordinates, foveal-peripheral acuity & disparity-defocus gain, 5-tier urgency scaling (`reflex` to `precision`), and sampled-data $1/e$ delay governance under a strict three-group taxonomy:
 
 1. **Proposed Model: `PV-Governor`** ([`robosimu/proprioceptive_governor.py`](robosimu/proprioceptive_governor.py), controller key `pvg`)
-   - **Phase 1 (Regional Proprioceptive Launch):** When the hand starts outside the cameras' field of view (e.g., `hanging_natural`, `reach_high`, `side_guard`, `shelf_pre_reach`), coarse, 4-bit quantized end-range joint-tension feedback $\psi(q) \in [-1, 1]^5$ ($d_0 = 0.20, \beta_{\mathrm{mid}} = 0.25, p = 2.0$, [`robosimu/proprioception.py`](robosimu/proprioception.py)) paired with a 16-zone (12-zone for six-axis) Regional Body-Zone Schema $(s_a, \psi_a, J_a)$ selects a regional target goal $\psi_{\mathrm{goal}}(s_{\mathrm{tgt}})$ in trunk-optical space and drives the unseen hand into the binocular FOV. Zero calibrated joint angles (rad/deg), analytic Jacobians, metric target coordinates, or true delays are exposed to the controller.
-   - **Phase 2 (Visual $1/e$ Homing with Efference-Copy Latency Compensation):** Once the hand enters the FOV, a hysteretic confidence ramp $\alpha(t)$ ($\tau_{\mathrm{blend}} = 0.10\ \mathrm{s}, \tau_{\mathrm{decay}} = 0.22\ \mathrm{s}$) blends control into a posture-indexed RBF trunk-optical Jacobian loop $\hat J(\psi)$ ($\sigma_\psi = 0.38$) governed by the delay-derived gain law using timestamped delay observations $\delta_{\mathrm{obs}}$ and identified servo lag $L$:
+   - **Phase 1 (19-Zone Regional Proprioceptive Launch):** When the hand starts outside the cameras' field of view (e.g., `hanging_natural`, `reach_high`, `side_guard`, `shelf_pre_reach`, or close-to-head/low sectors), coarse, 4-bit quantized end-range joint-tension feedback $\psi(q) \in [-1, 1]^5$ ($d_0 = 0.20, \beta_{\mathrm{mid}} = 0.25, p = 2.0$, [`robosimu/proprioception.py`](robosimu/proprioception.py)) paired with a **19-zone** (12-zone for six-axis) Regional Body-Zone Schema $(s_a, \psi_a, J_a)$ selects a regional target goal $\psi_{\mathrm{goal}}(s_{\mathrm{tgt}})$ in trunk-optical space and drives the unseen hand into the binocular FOV. Zero calibrated joint angles (rad/deg), analytic Jacobians, metric target coordinates, or true delays are exposed to the controller.
+   - **Phase 2 (Visual $1/e$ Homing + Foveal/Defocus Gain + Urgency Scaling):** Once the hand enters the FOV, a hysteretic confidence ramp $\alpha(t)$ ($\tau_{\mathrm{blend}} = 0.10\ \mathrm{s}, \tau_{\mathrm{decay}} = 0.22\ \mathrm{s}$) blends control into a posture-indexed RBF trunk-optical Jacobian loop $\hat J(\psi)$ ($\sigma_\psi = 0.38$) modulated by foveal-peripheral acuity ($>15^\circ$ eccentricity), disparity-defocus blur gain, and 5-tier urgency scaling (`reflex` $\kappa = 1.50/e$ to `precision` $\kappa = 0.78/e$):
      ```
-     k = (1/e) / δ_eff ,    δ_eff = (1 − γ_ec) δ_obs + L + (n − 1)T/2 + h/2   (γ_ec = 0.55)
+     k = κ · b_blur · (1/e) / δ_eff ,    δ_eff = (1 − γ_ec) δ_obs + L + (n − 1)T/2 + h/2   (γ_ec = 0.55)
      ```
+   - **Most Human-Like Commercial Lens (`★ 6 mm`):** In the interactive 3D workbenches, a **6 mm low-distortion M12/CS lens on a 1/2.8" CMOS sensor ($640\times480$, $58^\circ\times45^\circ$, $f = 580\ \mathrm{px}$)** is marked as the recommended human-equivalent default (matching the ~55–60° human central binocular overlap without 2.8 mm fisheye distortion), alongside an expanded **S1–S10 Benchmark Suite** and a draggable **Live Parameter Inspector (`#qwLiveParamWin`)**.
 2. **Variants and Ablations:**
    - **Visual-Only $1/e$ Governor (`pg`):** Pixels-and-timestamps-only ablation without proprioception ([`robosimu/perceptual_governor.py`](robosimu/perceptual_governor.py)).
    - **PV-Governor Component & Sensor Ablations:** Without gaze-bias launch (`pvg_no_gaze`), without efference-copy latency compensation (`pvg_no_ec`), and degraded 3-bit noisy pure-deadzone sensor (`pvg_coarse3bit`).
@@ -114,20 +117,21 @@ In [`robosimu/margin.py`](robosimu/margin.py) and [`scripts/nonoscillation_bound
 ### Key Experiment E6 Findings (`reports/E6/e6_proprioceptive_benchmark.md`)
 
 1. **Out-of-FOV Autonomous Acquisition (E6a — Human-Scale Arm, `enforce_fov=True`, 10 paired seeds):**
-   - `PV-Governor (Proposed)` achieves **10/10 FOV acquisition** ($T_{\mathrm{FOV}} = 0.33\text{–}1.23\ \mathrm{s}$) and **10/10 settling** across all evaluated out-of-FOV postures (`hanging_natural`, `reach_high`, `side_guard`, `shelf_pre_reach`) at 60 and 120 ms delay, with **0.05–0.97 % mean overshoot** and **$0.57\text{–}0.90\ \mathrm{mm}$ final error**.
+   - `PV-Governor (Proposed)` achieves **10/10 FOV acquisition** ($T_{\mathrm{FOV}} = 0.32\text{–}1.24\ \mathrm{s}$) and **10/10 settling** across all evaluated out-of-FOV postures (`hanging_natural`, `reach_high`, `side_guard`, `shelf_pre_reach`) at 60 and 120 ms delay, with **0.03–0.18 % mean overshoot** and **$0.46\text{–}0.67\ \mathrm{mm}$ final error**.
    - Without proprioception, `Visual-Only 1/e Governor (Ablation)` remains **0/10** across every out-of-FOV posture ($e_f = 340\text{–}761\ \mathrm{mm}$).
-   - On the multi-region 3D workspace sector benchmark (E6d; `desk_front`, `shelf_high`, `overhead_left`, `low_pick`), `PV-Governor` settles **10/10** in every sector ($e_f = 0.59\text{–}0.76\ \mathrm{mm}$), whereas the single-centroid ablation (`pvg_no_gaze`) settles only 2/10 on `shelf_high` and fails completely (0/10, $667.62\ \mathrm{mm}$) on `overhead_left`.
+   - On the 5-sector 3D workspace benchmark (E6d; `desk_front`, `shelf_high`, `overhead_left`, `low_pick`, `close_head`), `PV-Governor` settles **50/50** across all sectors ($T_s = 1.64\text{–}3.00\ \mathrm{s}$, $e_f = 0.11\text{–}0.65\ \mathrm{mm}$), whereas `pg` is **0/50** and `pvg_no_gaze` fails completely on `overhead_left` (**0/10**, $589.66\ \mathrm{mm}$) and `close_head` (**0/10**, $531.65\ \mathrm{mm}$).
+   - **Human Urgency / Speed–Accuracy Tradeoff (E6e — 5 Tiers, 10 seeds):** `reflex` ($20\ \mathrm{mm}$ band, $T_{\mathrm{tol}} = 0.81\ \mathrm{s}$, $v_{\mathrm{peak}} = 1.76\ \mathrm{m/s}$, OS 19.04 %, $e_f = 2.61\ \mathrm{mm}$) $\rightarrow$ `fast` ($0.96\ \mathrm{s}$, $1.71\ \mathrm{m/s}$, 0.83 %) $\rightarrow$ `normal` ($1.21\ \mathrm{s}$, $1.03\ \mathrm{m/s}$, 0.04 %) $\rightarrow$ `careful` ($1.77\ \mathrm{s}$, $0.66\ \mathrm{m/s}$, 0.03 %) $\rightarrow$ `precision` ($2.90\ \mathrm{s}$, $0.42\ \mathrm{m/s}$, 0.03 %, $e_f = 0.27\ \mathrm{mm}$).
 2. **Encoder-Free Speed & Delay Robustness (E6b — Six-Axis Arm, 30–200 ms, 24 reaches per delay):**
 
 | Delay | PV-Governor (Proposed) | Visual-Only 1/e (`pg`, Ablation) | Oracle 1/e (Variant) | PID @30 ms (Baseline) |
 |---|---:|---:|---:|---:|
-| 30 ms  | **24/24**, $T_s = 1.04\ \mathrm{s}$, max OS 10.16 % | 24/24, $1.26\ \mathrm{s}$, 3.44 % | 22/24, $3.65\ \mathrm{s}$, 18.61 % | 22/24, $4.04\ \mathrm{s}$, 34.26 % |
-| 60 ms  | **24/24**, $T_s = 1.07\ \mathrm{s}$, max OS 9.59 % | 24/24, $1.55\ \mathrm{s}$, 2.63 % | 24/24, $1.08\ \mathrm{s}$, 9.88 % | 18/24, $4.70\ \mathrm{s}$, 60.47 % |
-| 100 ms | **24/24**, $T_s = 0.95\ \mathrm{s}$, max OS 9.00 % | 24/24, $1.95\ \mathrm{s}$, 1.58 % | 24/24, $0.64\ \mathrm{s}$, 5.28 % | 3/24, $4.99\ \mathrm{s}$, 134.82 % |
+| 30 ms  | **24/24**, $T_s = 1.04\ \mathrm{s}$, max OS 10.15 % | 24/24, $1.26\ \mathrm{s}$, 3.44 % | 22/24, $3.65\ \mathrm{s}$, 18.61 % | 22/24, $4.04\ \mathrm{s}$, 34.26 % |
+| 60 ms  | **24/24**, $T_s = 1.02\ \mathrm{s}$, max OS 9.59 % | 24/24, $1.55\ \mathrm{s}$, 2.63 % | 24/24, $1.08\ \mathrm{s}$, 9.88 % | 18/24, $4.70\ \mathrm{s}$, 60.47 % |
+| 100 ms | **24/24**, $T_s = 0.95\ \mathrm{s}$, max OS 8.99 % | 24/24, $1.95\ \mathrm{s}$, 1.58 % | 24/24, $0.64\ \mathrm{s}$, 5.28 % | 3/24, $4.99\ \mathrm{s}$, 134.82 % |
 | 150 ms | **24/24**, $T_s = 0.86\ \mathrm{s}$, max OS 8.31 % | 23/24, $2.38\ \mathrm{s}$, 0.82 % | 24/24, $0.99\ \mathrm{s}$, 3.72 % | 0/24, $5.00\ \mathrm{s}$, 211.09 % |
-| 200 ms | **24/24**, $T_s = 0.94\ \mathrm{s}$, max OS 7.73 % | 22/24, $2.78\ \mathrm{s}$, 0.46 % | 24/24, $1.28\ \mathrm{s}$, 3.01 % | 0/24, $5.00\ \mathrm{s}$, 266.43 % |
+| 200 ms | **24/24**, $T_s = 0.94\ \mathrm{s}$, max OS 7.72 % | 22/24, $2.78\ \mathrm{s}$, 0.46 % | 24/24, $1.28\ \mathrm{s}$, 3.01 % | 0/24, $5.00\ \mathrm{s}$, 266.43 % |
 
-Across 30–200 ms, `PV-Governor` settles **1.21–2.96× faster** than `Visual-Only 1/e Governor` while eliminating all unsettled tails (`24/24` across every latency). In the human-scale S1/S2 protocol (`retracted_compact`), it achieves $T_s = 1.25 \pm 0.02\ \mathrm{s}$ vs $2.50 \pm 0.01\ \mathrm{s}$ at 60 ms and $1.42 \pm 0.02\ \mathrm{s}$ vs $3.00 \pm 0.03\ \mathrm{s}$ at 120 ms ($p = 0.0001$, paired permutation test).
+Across 30–200 ms, `PV-Governor` settles **1.21–2.96× faster** than `Visual-Only 1/e Governor` while eliminating all unsettled tails (`24/24` across every latency). In the human-scale S1/S2 protocol (`retracted_compact`), it achieves $T_s = 1.38 \pm 0.01\ \mathrm{s}$ vs $2.50 \pm 0.01\ \mathrm{s}$ at 60 ms and $1.57 \pm 0.03\ \mathrm{s}$ vs $3.00 \pm 0.03\ \mathrm{s}$ at 120 ms ($p = 0.0001$, paired permutation test).
 
 ### Repository Layout
 

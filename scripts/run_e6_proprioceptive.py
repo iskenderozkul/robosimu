@@ -239,6 +239,7 @@ def main() -> None:
         ("shelf_high", (0.52, 0.15, 1.22)),
         ("overhead_left", (0.24, 0.48, 1.38)),
         ("low_pick", (0.42, 0.08, 0.52)),
+        ("close_head", (0.10, 0.10, 1.19)),
     ):
         for ck in ("pvg", "pvg_no_gaze", "pg"):
             hm_jobs.append((hm_idx, ("e6d", reg_name, "hanging_natural", 0.06, 0.25, 4.5, ck, cal_hm, tgt_xyz, tgt_xyz)))
@@ -348,7 +349,41 @@ def main() -> None:
         "alpha_pvg": alpha_trace,
     }
 
-    payload = {"e6a": e6a_rows, "e6b": e6b_rows, "e6c": e6c_rows, "e6d": e6d_rows, "trace_hanging": trace}
+    # E6e: Human Urgency / Reflex-to-Precision Speed-Accuracy Tradeoff (side_guard -> [0.38, -0.12, 0.88], 10 seeds)
+    e6e_rows = []
+    q0_sg = np.deg2rad(pos["side_guard"])
+    tgt_sg = np.array([0.38, -0.12, 0.88])
+    st_sg = StereoCameraConfig(baseline_m=0.064, focal_px=580.0, cam_pos=(-0.10, 0.0, 1.12),
+                               look_at=tuple(tgt_sg), pixel_noise_px=0.25, disparity_noise_px=0.25)
+    for urg_name, dl_u, dur_u, mqd_u, mqdd_u, eps_u, tol_u in (
+        ("reflex", 0.04, 1.2, 6.20, 28.0, 0.020, 0.020),
+        ("fast", 0.06, 2.2, 2.80, 12.0, 0.008, 0.008),
+        ("normal", 0.06, 2.8, 1.80, 6.0, 0.005, 0.005),
+        ("careful", 0.06, 3.8, 1.05, 4.5, 0.004, 0.004),
+        ("precision", 0.05, 4.5, 0.65, 3.5, 0.0025, 0.0025),
+    ):
+        rows_u = []
+        v_peaks = []
+        for s in range(10):
+            ctrl_u = ProprioceptiveVisualGovernor(anchors=anchors_nom, L0=L0_hm, B_gaze=B_gaze_hm, urgency=urg_name, focal_px=580.0)
+            res_u = simulate_reach(
+                hm, q0_sg, tgt_sg, ctrl_u,
+                SimConfig(duration=dur_u, delay=dl_u, noise=0.0, eps=eps_u, max_qd=mqd_u, max_qdd=mqdd_u,
+                          stereo=st_sg, zero_oracle=True, neck=False, enforce_fov=True, proprio_cfg=pcfg_nom, seed=s),
+            )
+            rows_u.append(_reach_metrics(res_u, tol_u, dur_u))
+            spd_u = np.linalg.norm(np.gradient(res_u.p, 0.01, axis=0), axis=1)
+            v_peaks.append(float(np.max(spd_u)))
+        agg_u = _agg(rows_u)
+        agg_u["urgency"] = urg_name
+        agg_u["delay_s"] = dl_u
+        agg_u["tol_mm"] = tol_u * 1000.0
+        agg_u["v_peak_mps_mean"] = float(np.mean(v_peaks))
+        agg_u["v_peak_mps_sd"] = float(np.std(v_peaks, ddof=1))
+        e6e_rows.append(agg_u)
+        print(f"E6e {urg_name:10s} (tol={tol_u*1000:4.1f}mm): settled={agg_u['settled']}/10 Ts={agg_u['settling_time_s_mean']:.2f}s v_peak={agg_u['v_peak_mps_mean']:.2f}m/s OS={agg_u['overshoot_pct_mean']:.2f}% ef={agg_u['final_error_mm_mean']:.2f}mm", flush=True)
+
+    payload = {"e6a": e6a_rows, "e6b": e6b_rows, "e6c": e6c_rows, "e6d": e6d_rows, "e6e": e6e_rows, "trace_hanging": trace}
     (out_dir / "e6_proprioceptive_benchmark.json").write_text(json.dumps(payload, indent=1), encoding="utf-8")
 
     md = [
@@ -372,6 +407,9 @@ def main() -> None:
     for r in e6d_rows:
         tf = f"{r['time_to_fov_s_mean']:.2f}" if r["time_to_fov_s_mean"] is not None else "—"
         md.append(f"| {r['region']} | {r['controller']} | {r['fov_acquired']}/10 | {tf} | {r['settled']}/10 | {r['settling_time_s_mean']:.2f} | {r['overshoot_pct_mean']:.2f} | {r['final_error_mm_mean']:.2f} |")
+    md += ["", "## E6e: Human Urgency / Speed-Accuracy Tradeoff (side_guard -> [0.38, -0.12, 0.88], 10 seeds)", "| Urgency | Tol (mm) | Delay (ms) | Settled | T_tol (s) | v_peak (m/s) | OS (%) | e_f (mm) |", "|---|---:|---:|---:|---:|---:|---:|---:|"]
+    for r in e6e_rows:
+        md.append(f"| {r['urgency']} | {r['tol_mm']:.1f} | {int(r['delay_s']*1000)} | {r['settled']}/10 | {r['settling_time_s_mean']:.2f} | {r['v_peak_mps_mean']:.2f} | {r['overshoot_pct_mean']:.2f} | {r['final_error_mm_mean']:.2f} |")
     (out_dir / "e6_proprioceptive_benchmark.md").write_text("\n".join(md), encoding="utf-8")
     print("Saved reports/E6/e6_proprioceptive_benchmark.{json,md}", flush=True)
 

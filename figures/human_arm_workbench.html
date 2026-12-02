@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>İnsansı Stereo Perspektif ve Tekillik Laboratuvarı — robosimu v1.2.0 (PV-Governor)</title>
+<title>İnsansı Stereo Perspektif ve Tekillik Laboratuvarı — robosimu v1.3.0 (PV-Governor)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1629,6 +1629,45 @@
   #qwRunStrip .bar i { display: block; height: 100%; width: 0; background: #f97316; }
   #qwRunStrip button { border: 0; border-radius: 6px; padding: 3px 9px; cursor: pointer; font: 600 12px Inter, sans-serif; }
   #qwRunStrip .stop { background: #f97316; color: #fff; }
+  /* Canlı Parametre ve Aktif Koşul İzleme Penceresi (v1.3.0) */
+  #qwLiveParamWin {
+    position: fixed; right: 16px; bottom: 16px; width: 356px; max-height: 78vh;
+    z-index: 10040; background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(8px);
+    border: 1.5px solid #cbd5e1; border-radius: 10px; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+    font-family: Inter, system-ui, sans-serif; font-size: 11px; color: #1e293b;
+    display: none; flex-direction: column; overflow: hidden;
+  }
+  #qwLiveParamWin.open { display: flex; }
+  #qwLiveParamWin.collapsed .lp-body { display: none; }
+  .lp-hdr {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 7px 10px; background: linear-gradient(90deg, #1b2a41, #273c5c); color: #fff;
+    cursor: move; user-select: none; font-weight: 700; font-size: 11.5px;
+  }
+  .lp-hdr-btns { display: flex; gap: 4px; }
+  .lp-hdr-btns button {
+    border: 0; background: rgba(255,255,255,0.16); color: #fff; border-radius: 4px;
+    padding: 1px 7px; font-size: 11px; cursor: pointer; font-weight: 700;
+  }
+  .lp-hdr-btns button:hover { background: rgba(255,255,255,0.3); }
+  .lp-body { padding: 8px 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  .lp-mode-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 4px 7px; border-radius: 6px; background: #eff6ff; border: 1px solid #bfdbfe;
+    font-weight: 600; color: #1e3a8a;
+  }
+  .lp-grid { display: grid; grid-template-columns: 106px 1fr; gap: 3px 8px; align-items: baseline; }
+  .lp-k { color: #64748b; font-weight: 600; }
+  .lp-v { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: #0f172a; word-break: break-word; }
+  .lp-diff-box {
+    padding: 5px 7px; border-radius: 6px; background: #fff7ed; border: 1px solid #fed7aa;
+  }
+  .lp-diff-title { font-weight: 700; color: #9a3412; font-size: 10.5px; margin-bottom: 3px; }
+  .lp-chip {
+    display: inline-block; margin: 1px 3px 1px 0; padding: 1px 5px; border-radius: 4px;
+    background: #ffedd5; color: #9a3412; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 600;
+  }
+  .lp-chip.same { background: #f1f5f9; color: #475569; }
 </style>
 </head>
 <body>
@@ -1653,7 +1692,8 @@
     <button class="btn pw-restore on" id="pwRestoreSide" data-target="pwSideview" title="Yandan görünüşü göster/gizle">Yandan</button>
     <button class="btn" id="btnSaveSettings" title="Tüm ayarları bu tarayıcıya kaydet">&#128190; Kaydet</button>
     <button class="btn" id="btnDefaultSettings" title="Tüm ayarları varsayılana döndür ve kaydı sil">&#8634; Varsayılanlar</button>
-    <span class="qw-ver-badge" id="hdrVersionBadge" title="robosimu çalışma tezgâhı sürümü ve tarihi">v1.2.0 · 2026-12-01</span>
+    <button class="btn" id="btnToggleLiveParams" title="Taşınabilir Canlı Parametre &amp; Aktif Koşul İzleme penceresini aç/kapat">&#9881; Canlı Parametreler</button>
+    <span class="qw-ver-badge" id="hdrVersionBadge" title="robosimu çalışma tezgâhı sürümü ve tarihi">v1.3.0 · 2026-12-01</span>
   </div>
 </header>
 <div class="concept-drawer" id="conceptDrawer" aria-label="Akademik Kavram ve Okuma Rehberi">
@@ -2011,11 +2051,14 @@
       <div class="ctrl-group">
         <label>Ticari Stereo Lens Seçimi (1/2.8&quot; CMOS, 640&times;480)</label>
         <select id="selLensPreset">
-          <option value="6mm" selected>6 mm — 58&deg;&times;45&deg; İnsansı Merkez Örtüşme (f = 580 px)</option>
+          <option value="6mm" selected>&#9733; 6 mm — 58&deg;&times;45&deg; En İnsana Yakın Doğal Binoküler Perspektif (f = 580 px, Önerilen)</option>
           <option value="4mm">4 mm — 79&deg;&times;63&deg; Geniş Çevresel Görüş (f = 390 px)</option>
           <option value="8mm">8 mm — 44&deg;&times;34&deg; Dar Maküler Odak (f = 795 px)</option>
-          <option value="2.8mm">2.8 mm — 103&deg;&times;85&deg; Ultra Geniş Açı (f = 255 px)</option>
+          <option value="2.8mm">2.8 mm — 103&deg;&times;85&deg; Ultra Geniş Açı / Balıkgözü Benzeri (f = 255 px)</option>
         </select>
+        <div style="font-size:10px;color:#475569;margin-top:3px;line-height:1.35;">
+          <b>İnsan eşdeğeri:</b> 1/2.8&quot; CMOS sensörde düşük distorsiyonlu <b>6 mm</b> lens (58&deg;&times;45&deg;), 2.8 mm balıkgözü bükülmesi olmadan insanın ~55–60&deg; işlevsel binoküler örtüşme alanını en doğru biçimde temsil eder; PV-Governor ayrıca foveal-çevresel keskinlik düşüşünü (&gt;15&deg;) ve derinlik bulanıklığı kazancını modeller.
+        </div>
       </div>
       <div class="ctrl-group">
         <label>İnsansı Hız Sınıfı (Aciliyet Seviyesi)</label>
@@ -2036,23 +2079,23 @@
         <summary>Detaylı Hız / Rampa Ayarları (sınıf seçince otomatik dolar)</summary>
         <div class="ctrl-group" style="margin-top:8px;">
           <label>Maks. El Hızı v<sub>max</sub> <span class="val" id="valVmax">0.50 m/s</span></label>
-          <input type="range" id="rngVmax" min="0.05" max="1.50" step="0.01" value="0.50">
+          <input type="range" id="rngVmax" min="0.05" max="3.00" step="0.01" value="0.50">
         </div>
         <div class="ctrl-group">
           <label>Maks. Eklem Hızı q̇<sub>max</sub> <span class="val" id="valMaxQd">1.40 rad/s</span></label>
-          <input type="range" id="rngMaxQd" min="0.30" max="3.50" step="0.05" value="1.40">
+          <input type="range" id="rngMaxQd" min="0.30" max="7.00" step="0.05" value="1.40">
         </div>
         <div class="ctrl-group">
           <label>Kazanç Çarpanı κ/(1/e) <span class="val" id="valKScale">1.00</span></label>
-          <input type="range" id="rngKScale" min="0.40" max="1.25" step="0.01" value="1.00">
+          <input type="range" id="rngKScale" min="0.40" max="2.50" step="0.01" value="1.00">
         </div>
         <div class="ctrl-group">
           <label>Varış Toleransı ε <span class="val" id="valEps">4.0 mm</span></label>
-          <input type="range" id="rngEps" min="1.0" max="10.0" step="0.5" value="4.0">
+          <input type="range" id="rngEps" min="1.0" max="25.0" step="0.5" value="4.0">
         </div>
         <div class="ctrl-group">
           <label>Kalkış Rampası Taban φ<sub>min</sub> <span class="val" id="valPhiMin">0.28</span></label>
-          <input type="range" id="rngPhiMin" min="0.05" max="0.90" step="0.01" value="0.28">
+          <input type="range" id="rngPhiMin" min="0.05" max="0.98" step="0.01" value="0.28">
         </div>
         <div class="ctrl-group">
           <label>Rampa Eğriliği γ <span class="val" id="valGamma">0.55</span></label>
@@ -2746,17 +2789,19 @@ return [e[0]/r * vMag, e[1]/r * vMag, e[2]/r * vMag];</textarea>
       <details class="abbr-details"><summary>Kısaltmalar ve terimler</summary><table class="appr-tab abbr-tab"><tr><td>1/<var>e</var> yasası</td><td>Gecikmeli döngüde hedefi geçmeden yaklaşmanın en hızlı kazancı: <var>k</var>·<var>δ</var> ≤ 1/<var>e</var> ≈ 0.368</td></tr><tr><td><var>δ</var><sub>eff</sub></td><td>Etkin gecikme: ölçülen görsel gecikme + servo gecikmesi + ortalama ve örnekleme gecikmesi</td></tr><tr><td>Ayrıcalıklı bilgi</td><td>Gerçek robotun kendiliğinden bilemeyeceği, simülatörün kontrolcüye verdiği bilgi: eklem açısı, metrik mesafe, gerçek gecikme, analitik Jacobian (İng. <i>oracle / privileged information</i>)</td></tr><tr><td>Öz-tanılama hareketi</td><td>Kolun her eklemini sırayla biraz oynatıp görüntünün nasıl değiştiğini izleyerek kendi modelini çıkarması (İng. <i>motor babbling</i>)</td></tr><tr><td>Efferent kopya</td><td>Kontrolcünün gönderdiği komutun içeride tutulan kopyası; görüntü yokken elin nerede olduğunu tahmin etmekte kullanılır</td></tr><tr><td><var>Ĵ</var>, <var>Ĵ</var><sup>+</sup></td><td>Öğrenilen görüntü Jacobian’ı ve onun sönümlü tersi</td></tr><tr><td>SD (DOF)</td><td>Serbestlik derecesi (İng. <i>degrees of freedom</i>); bu kol 6 SD’lidir</td></tr><tr><td>DH</td><td>Denavit–Hartenberg: eklem çerçevelerini dört parametreyle (<var>θ</var>, <var>d</var>, <var>a</var>, <var>α</var>) tanımlama kuralı</td></tr><tr><td>DK / TK (FK / IK)</td><td>Düz kinematik (açılardan el konumu) ve ters kinematik (el konumundan açılar)</td></tr><tr><td>DLS</td><td>Sönümlü en küçük kareler (İng. <i>Damped Least Squares</i>): tekilliğe yakın ters kinematik</td></tr><tr><td><var>w</var>(<var>q</var>)</td><td>Manipülabilite (Yoshikawa): 0’a yaklaşırsa kol tekilliktedir</td></tr><tr><td>SO(3), SE(3)</td><td>3B dönmeler kümesi ve 3B konum + dönme (katı cisim hareketi)</td></tr><tr><td>IBVS</td><td>Görüntü tabanlı görsel servo (İng. <i>Image-Based Visual Servoing</i>)</td></tr><tr><td><var>ρ</var><sub>s</sub></td><td>Elin ve hedefin görünen boy oranı; 1 olunca el hedefin derinliğindedir</td></tr><tr><td>Sakkad</td><td>Gözün iki bakış noktası arasındaki hızlı sıçraması; arada görüntü alınmaz</td></tr><tr><td>Paralaks</td><td>Bakış noktası kayınca yakın nesnenin uzaktakinden daha çok yer değiştirmesi</td></tr><tr><td>MT, <var>T</var><sub>s</sub></td><td>Hareket süresi ve yerleşme süresi</td></tr><tr><td>TP</td><td>Fitts verimi (bit/s), ISO 9241-411 standardına göre</td></tr><tr><td><var>E</var><sub>init</sub>, %<var>T</var><sub>comp</sub></td><td>İlk (balistik) evre sonundaki hata ve toplam sürenin düzeltme evresinde geçen yüzdesi</td></tr><tr><td>Z1–Z4</td><td>Çalışma hacmi kabukları: yakın, orta, sınır, erişilemez</td></tr><tr><td>FOV, px, HUD</td><td>Görüş açısı, piksel, sahne üstü gösterge paneli</td></tr></table></details>
     </div>
     <div class="card fs-academic tab-hidden" data-tab="tab5" id="cardPaperPlayer">
-      <div class="card-title">Makale deneylerini izle: rastgele çalışma hacmi protokolü <span class="sub">Makale §8.11 · Tablo 14 · aynı hedefler, aynı başlangıç duruşları, aynı gürültü tohumları</span></div>
+      <div class="card-title">Eşleştirilmiş çalışma hacmi deneylerini izle <span class="sub">4 Kabuk &times; 12 Duruş &times; 5 Kontrolcü · aynı hedefler, aynı başlangıç duruşları, aynı gürültü tohumları</span></div>
       <div class="card-explain">
-        Kolun ulaşabildiği hacim, 20 000 rastgele eklem açısından çıkarılan bir haritayla omuz çevresinde <b>dört kabuğa</b> bölünür. Her uzanmada kol <b>12 rastgele başlangıç duruşundan</b> birinden başlar (el iki kamerada görünür, kol tekillikten uzaktır). Hedef, seçilen kabuğun içinde rastgele bir noktadır. Her hedef <b>dört kontrolcüyle</b> (<span class="cat-chip cat-this">bu çalışma</span> algısal 1/<var>e</var>, <span class="cat-chip cat-ref">referans</span> ayrıcalıklı bilgili 1/e yöneticisi, <span class="cat-chip cat-lit">literatür</span> sabit kazanç P ve PID) art arda ve aynı gürültüyle denenir (eşleştirilmiş tasarım), yalnız konum görevi. <b>Başarı:</b> 5 s içinde hedefe 6 mm içinde yerleşmek. <b>Erişilemez kabuk Z4:</b> hiçbir kontrolcü varamaz. Ölçülen, kolun tam açılıp tekilliğe girmeden durup durmadığıdır (<var>w</var><sub>min</sub> ≥ 0.001).
-        Hareket sayfanın üstündeki <b>3B sahnede, göz pencerelerinde ve yandan/üstten görünüşlerde</b> izlenir. Sonuçlar aşağıda makaledeki değerlerle yan yana birikir.
+        Kolun ulaşabildiği hacim 4 kabuğa (Z1 yakın, Z2 orta, Z3 sınır, Z4 erişilemez) bölünür. Her uzanmada kol 12 başlangıç duruşundan birinden başlar ve her hedef sırayla <b>5 kontrolcüde</b> (<span class="cat-chip cat-this">Önerilen</span> PV-Governor, <span class="cat-chip cat-var">Ablasyon</span> Görsel-Tekil 1/<var>e</var>, <span class="cat-chip cat-ref">Varyant</span> Oracle 1/<var>e</var> ve <span class="cat-chip cat-lit">Mevcut</span> Sabit P ile PID) aynı gürültüyle denenir.
       </div>
       <div class="pp-zones" id="ppZones"><span data-z="Z1">Z1 yakın · 0.25–0.45 m</span><span data-z="Z2">Z2 orta · 0.45–0.58 m</span><span data-z="Z3">Z3 sınır · 0.58–0.69 m</span><span data-z="Z4">Z4 erişilemez · 0.75–0.95 m</span></div>
       <div class="pp-modes">
-        <label><input type="radio" name="ppMode" value="w60" checked> <b>İzlenebilir set A</b>: iki göz, 60 ms. 4 bölge × 3 hedef × 4 kontrolcü = <b>48 uzanma</b>, animasyonlu (x1 hızda yaklaşık 7 dakika).</label>
-        <label><input type="radio" name="ppMode" value="w150m"> <b>İzlenebilir set B</b>: tek göz, 150 ms. 48 uzanma, animasyonlu. Metrik yasaların tek gözde hedefi deldiği koşul.</label>
-        <label><input type="radio" name="ppMode" value="full"> <b>Tam protokol (makale Tablo 14)</b>: 3 tohum × 2 görme × 2 gecikme × 4 bölge × 12 hedef × 4 kontrolcü = <b>2304 uzanma</b>, animasyonsuz hızlı hesap (birkaç dakika).</label>
-        <label><input type="radio" name="ppMode" value="delay"> <b>Gecikme taraması</b> (makale Tablo 7’nin tarayıcı kolundaki karşılığı): iki göz, 30/60/100/150/200 ms × 6 hedef × 4 kontrolcü = <b>120 uzanma</b>, animasyonlu.</label>
+        <div style="font-size:11.5px;line-height:1.45;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;margin-bottom:8px;">
+          <b>Deney Protokolü &amp; Her Hedefin Neden 5 Kez Tekrarlandığı:</b> Sıfır varyanslı <i>eşleştirilmiş tohum (paired-seed) kıyaslaması</i> sağlamak amacıyla her hedef ve başlangıç duruşu aynı koşullar altında <b>5 kontrolcüde</b> (<code>① ★ PV-Governor (Önerilen)</code>, <code>② Salt Görsel 1/e (Ablasyon)</code>, <code>③ Ayrıcalıklı Bilgili 1/e</code>, <code>④ Sabit Kazanç P</code>, <code>⑤ Klasik PID</code>) sırayla çalıştırılır: <b>Lens</b> = <code>6 mm (1/2.8&quot; CMOS, 58&deg;&times;45&deg;, f=580 px)</code>, <b>Bölgeler</b> = <code>Z1 yakın / Z2 orta / Z3 sınır / Z4 erişilemez</code>, <b>Gecikmeler</b> = <code>60 ms</code> veya <code>150 ms</code>, <b>Görüş</b> = <code>Binoküler</code> veya <code>Sol Tek-Göz</code>, <b>Aciliyet</b> = <code>Normal (5.0 s pencere)</code>. O an hangi kontrolcü ve parametrelerin devrede olduğunu üstteki <b>&#9881; Canlı Parametreler</b> penceresinden izleyebilirsiniz.
+        </div>
+        <label><input type="radio" name="ppMode" value="w60" checked> <b>İzlenebilir set A</b>: iki göz, 60 ms. 4 bölge &times; 3 hedef &times; 5 kontrolcü = <b>60 uzanma</b>, animasyonlu (eşleştirilmiş tarama).</label>
+        <label><input type="radio" name="ppMode" value="w150m"> <b>İzlenebilir set B</b>: tek göz, 150 ms. <b>60 uzanma</b>, animasyonlu. Metrik yasaların tek gözde hedefi deldiği koşul.</label>
+        <label><input type="radio" name="ppMode" value="full"> <b>Tam protokol (çalışma hacmi kabukları)</b>: 3 tohum &times; 2 görme &times; 2 gecikme &times; 4 bölge &times; 12 hedef &times; 5 kontrolcü = <b>2880 uzanma</b>, animasyonsuz hızlı hesap.</label>
+        <label><input type="radio" name="ppMode" value="delay"> <b>Gecikme taraması</b> (E6b/Tablo 13’ün tarayıcı kolundaki karşılığı): iki göz, 30/60/100/150/200 ms &times; 6 hedef &times; 5 kontrolcü = <b>150 uzanma</b>, animasyonlu.</label>
       </div>
       <div class="pp-ctl">
         <button class="btn btn-accent" id="ppStart">&#9654; Başlat</button>
@@ -2944,19 +2989,33 @@ return [e[0]/r * vMag, e[1]/r * vMag, e[2]/r * vMag];</textarea>
       </div>
     </div>
     <div class="card dash-card tab-hidden" id="benchSuiteCard" data-tab="tab5">
-      <div class="card-title">Standart Akademik Benchmark Paketi <span class="sub">ISO 9241-411 Fitts TP + Lambert-W + Tek-Göz Paralaks + Senkron Bel (5 Senaryo × 6 Kontrolcü)</span></div>
+      <div class="card-title">Genişletilmiş Akademik Benchmark Paketi <span class="sub">ISO 9241-411 Fitts TP + Lambert-W + Kör Bölgesel Kalkış + Refleks Aciliyeti (10 Senaryo &times; 8 Kontrolcü)</span></div>
       <div class="card-explain">
-        v4 stereo-looming makalesindeki (R4, §4.4, Tablo 8) beş senaryolu protokolün tarayıcı karşılığıdır. Herhangi bir kazanç ayarı değiştirmeden <b>İnsan-HDA</b> ve <b>HLSL</b> yasalarını <b>PID</b>, <b>LQR</b>, <b>Sabit (P)</b> ve <b>Governor</b> ile kıyaslar. Tarayıcı basitleştirilmiş bir kinematik model kullandığından sayılar makaledekilerle aynı değildir; makaledeki değerler <code>python -m robosimu.cli benchmark models/human_arm.json --seeds 10</code> ile üretilir (<code>reports/academic_benchmark.md</code>).
+        v1.3.0 genişletilmiş protokolün (R4, &sect;4.4–4.6) tarayıcı karşılığıdır. <b>&#9733; PV-Governor (Önerilen Ana Model, enkodersiz)</b> ve <b>Salt Görsel 1/e (Ablasyon)</b> modellerini <b>İnsan-HDA</b>, <b>HLSL</b>, <b>Governor</b>, <b>PID</b>, <b>LQR</b> ve <b>Sabit (P)</b> ile <b>10 senaryoda (S1–S10)</b> kıyaslar.
+        <div style="margin-top:6px;padding:7px 9px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;font-size:11px;line-height:1.45;">
+          <b>Deney Parametreleri:</b>
+          <b>Kamera/Lens:</b> 1/2.8&quot; CMOS 640&times;480, 6 mm (58&deg;&times;45&deg;, <i>f</i>=580 px, <i>b</i>=65 mm) ·
+          <b>Propriyoseptif Gecikme:</b> 25 ms (4-bit bölgesel gerginlik, enkoder yok) ·
+          <b>Görsel Gecikme:</b> S1/S3/S4/S5/S6/S8/S10 = 60 ms; S7/S9 = 80 ms; S2 = 120 ms ·
+          <b>Gürültü (&sigma;<sub>px</sub>):</b> 0.20–0.35 px ·
+          <b>Başlangıç Duruşları:</b> S1–S5 <code>ready_desk</code> (görüş içi); S6/S8 <code>hanging_natural</code> (kör); S7/S10 <code>side_guard</code> (kör); S9 <code>cross_body_rest</code> (çapraz kör) ·
+          <b>Aciliyet:</b> S1–S9 <code>Normal</code> (&#949;=4 mm, <i>q&#775;</i><sub>max</sub>=1.8 rad/s); S10 <code>Refleks</code> (&#949;=18 mm, <i>q&#775;</i><sub>max</sub>=6.2 rad/s, &kappa;=1.50/e).
+        </div>
       </div>
       <div class="dash-toolbar">
-        <button class="btn btn-accent" id="btnRunAcademicBenchmark" style="font-size:11px;">&#9654; Standart 5 senaryo (hızlı hesap, animasyonsuz)ini Çalıştır</button>
+        <button class="btn btn-accent" id="btnRunAcademicBenchmark" style="font-size:11px;">&#9654; Genişletilmiş 10 senaryoyu çalıştır (hızlı hesap, animasyonsuz)</button>
         <select id="selBenchScenarioFilter" style="width:auto;min-width:220px;font-size:11px;padding:4px 8px;">
-          <option value="all" selected>Tüm Senaryolar (S1–S5 Tam Tablo)</option>
-          <option value="S1">S1: Nominal Binoküler Stereo (60 ms)</option>
+          <option value="all" selected>Tüm Senaryolar (S1–S10 Tam Tablo, 80 koşu)</option>
+          <option value="S1">S1: Nominal Binoküler Stereo (60 ms, ready_desk)</option>
           <option value="S2">S2: Yüksek Gecikme Stresi (120 ms — Lambert-W)</option>
           <option value="S3">S3: Sınır / Tekillik Yakını (human_wdls vs plain_dls)</option>
           <option value="S4">S4: Tek Göz Boyun Paralaksı vs Sabit (+%28 Ölçek)</option>
           <option value="S5">S5: Yanal Küre-Dışı Senkron Bel + Kol ([0.42, -0.42, 0.86])</option>
+          <option value="S6">S6: Kör Sarkık Başlangıç &rarr; Orta Raf ([0.38, -0.12, 0.88])</option>
+          <option value="S7">S7: Kör Yan-Koruma &rarr; Karşı Üst Kafa ([0.10, 0.50, 0.85])</option>
+          <option value="S8">S8: Kör Sarkık &rarr; Kafa Yakını Hassas ([0.10, -0.17, 0.85])</option>
+          <option value="S9">S9: Kör Çapraz Gövde &rarr; Alçak Ön ([0.10, 0.27, 0.30])</option>
+          <option value="S10">S10: Acil / Balistik Refleks Uzanma (side_guard, 1.2 s)</option>
         </select>
         <button class="btn" id="btnRunCrossZone" style="font-size:11px;" title="Kol ve hedef farklı hacim kabuklarında rastgele: başlangıç Z1–Z3 × hedef Z1–Z4">&#9654; Çapraz hacim (hızlı hesap, CSV)</button>
         <button class="btn" id="btnRunZoneBenchmark" style="font-size:11px;" title="Ulaşılabilir/ulaşılamaz hacimlerde eşit sayıda rastgele hedef, rastgele başlangıç duruşları">&#9654; Rastgele hacim (hızlı hesap, CSV)</button>
@@ -3005,7 +3064,7 @@ return [e[0]/r * vMag, e[1]/r * vMag, e[2]/r * vMag];</textarea>
             </tr>
           </thead>
           <tbody id="tbodyAcademicBenchmark">
-            <tr><td colspan="12" style="text-align:center;color:var(--ink-muted);">Benchmark sonuçlarını görmek için &#9654; Standart 5 senaryo (hızlı hesap, animasyonsuz)ini Çalıştır düğmesine basın</td></tr>
+            <tr><td colspan="12" style="text-align:center;color:var(--ink-muted);">Benchmark sonuçlarını görmek için &#9654; Genişletilmiş 10 senaryoyu çalıştır düğmesine basın</td></tr>
           </tbody>
         </table>
       </div>
@@ -3176,8 +3235,8 @@ const POSTURE_LABELS = {
 // Human speed / urgency tiers and their realistic biomechanical task sub-contexts
 const SPEED_TIERS = {
   reflex: {
-    base: { vmax: 1.15, maxQd: 3.0, kScale: 1.18, eps: 8.0, phiMin: 0.68, gamma: 0.35, termP: 0.28, dur: 1.6 },
-    desc: 'Tehlike/korunma anında omurilik-beyin sapı düzeyinde tetiklenen balistik hareket. Görsel düzeltme neredeyse yok; doğruluk yerine hız. κ > 1/e olduğundan küçük aşma kabul edilir.',
+    base: { vmax: 2.40, maxQd: 6.20, kScale: 1.50, eps: 18.0, phiMin: 0.92, gamma: 0.22, termP: 0.18, dur: 1.1 },
+    desc: 'Tehlike/korunma anında omurilik-beyin sapı düzeyinde tetiklenen balistik hareket. Doğruluk yerine hız baskındır (gevşetilmiş ε = 18 mm, κ = 1.50/e); yüksek tepe hızı ve küçük aşma fizyolojik olarak doğaldır.',
     subs: {
       catch_falling: {
         label: 'Masa kenarından düşen bardağı yakalama',
@@ -3186,12 +3245,12 @@ const SPEED_TIERS = {
       },
       threat_grab: {
         label: 'Çarpışma riskini önlemek için el çekme / itme',
-        mod: { vmax: 1.12, eps: 1.4, phiMin: 1.15 },
+        mod: { vmax: 1.10, eps: 1.15, phiMin: 1.04 },
         ctx: { posture: 'side_guard', target: [0.38, -0.12, 0.88], payload: 0.0, delay: 0.04, note: 'Savunma refleksi: yan koruma duruşundan anlık koruyucu tepki.' }
       },
       hot_surface: {
         label: 'Sıcak yüzeye temasta ani refleks geri çekme',
-        mod: { vmax: 1.08, eps: 1.25, termP: 0.75 },
+        mod: { vmax: 1.06, eps: 1.10, termP: 0.85 },
         ctx: { posture: 'low_table_pick', target: [0.32, 0.06, 0.92], payload: 0.0, delay: 0.03, note: 'Koruyucu çekilme: alçak yüzeyden üst güvenli bölgeye hızlı geri çekilme.' }
       }
     }
@@ -4136,7 +4195,7 @@ function runSimulationForController(ctrlName, singMode, opts) {
   const lagSteps = Math.max(1, Math.round(retroDelay / dt));
   const eps = sp.eps;
   const vmax = sp.vmax;
-  const kappa = Math.min(1.25, sp.kScale) / Math.E;
+  const kappa = Math.min(2.20, sp.kScale) / Math.E;
   let q = Q0.slice();
   let qd = [0, 0, 0, 0, 0, 0];
   let tauPrev = [0, 0, 0, 0, 0, 0];
@@ -4185,7 +4244,7 @@ function runSimulationForController(ctrlName, singMode, opts) {
     return [uG - uT, vG - vT, 150.0 * Math.log(Math.max(oG.sizePx, 1e-3) / Math.max(oT.sizePx, 1e-3) / pgR0)];
   };
 
-  // ---- Regional Proprioceptive-Visual 1/e Governor (pvg v1.1.0): Proposed Master Model ----
+  // ---- Regional Proprioceptive-Visual 1/e Governor (pvg v1.3.0): Proposed Master Model ----
   // Zero encoders: coarse 4-bit regional potentiometer / end-range stretch cues only
   const pvgPropCfg = { deadzone: 0.20, midSlope: 0.25, power: 2.0, noiseStd: 0.04, quantBits: 4 };
   const pvgBandLabel = (v) => v <= -0.80 ? 'LIMIT-' : v <= -0.45 ? 'HIGH-' : v <= -0.10 ? 'LOW-' : v < 0.10 ? 'NEUTRAL' : v < 0.45 ? 'LOW+' : v < 0.80 ? 'HIGH+' : 'LIMIT+';
@@ -4720,11 +4779,13 @@ function runSimulationForController(ctrlName, singMode, opts) {
     // Synchronized waist (central column) rotation coupled with arm transport speed & progress
     const waistYawStep = waistYaw;
     if (ctrlName === 'pvg') {
+      const urgRatioW = clampN(sp.maxQd / 1.40, 0.45, 4.50);
+      const wScale = Math.sqrt(urgRatioW);
       if (Math.abs(goalWaistYaw - waistYaw0) > 1e-4) {
-        const uTime = clampN((step + 1) * dt / Math.max(0.45, 0.55 * duration), 0.0, 1.0);
+        const uTime = clampN((step + 1) * dt / Math.max(0.22, 0.55 * duration / wScale), 0.0, 1.0);
         const sSync = uTime * uTime * (3.0 - 2.0 * uTime);
         const desWaist = waistYaw0 + (goalWaistYaw - waistYaw0) * sSync;
-        waistYawVel = clampN((desWaist - waistYaw) / Math.max(dt * 4.0, 0.04), -1.60, 1.60);
+        waistYawVel = clampN((desWaist - waistYaw) / Math.max(dt * 4.0, 0.04), -1.60 * wScale, 1.60 * wScale);
         waistYaw = clampN(waistYaw + waistYawVel * dt, -58 * DEG, 58 * DEG);
       } else {
         waistYawVel = 0.0;
@@ -4903,6 +4964,13 @@ function runSimulationForController(ctrlName, singMode, opts) {
         : Math.min(1.0, pvgAlpha + dt / 0.10);
       if (!handInFov && pvgAlpha <= 1e-4) pvgBuf.length = 0;
 
+      // Mode 1: Out-of-FOV Regional Body-Zone Launch (urgency-scaled v1.3.0)
+      const urgRatio = clampN(sp.maxQd / 1.40, 0.45, 4.50);
+      const kScaleEff = clampN(sp.kScale, 0.40, 2.20);
+      const epsPxEff = clampN(0.35 * ((sp.eps * 1000.0) / 4.0), 0.15, 2.50);
+      const rampS = urgRatio > 1.8 ? 0.015 : (urgRatio > 1.15 ? 0.035 : 0.06);
+      const launchGainScale = Math.pow(urgRatio, 0.42);
+      const launchCap = clampN(1.65 * Math.pow(urgRatio, 0.68), 0.85, 5.20);
       const computeLaunch = () => {
         const wProx = [1.15, 1.35, 1.15, 0.55, 0.45];
         const qL = [0, 0, 0, 0, 0, 0];
@@ -4910,18 +4978,18 @@ function runSimulationForController(ctrlName, singMode, opts) {
         const Aopt = [[784.0, 0, 0], [0, 784.0, 0], [0, 0, 784.0]];
         for (let a1 = 0; a1 < 3; a1++) for (let b1 = 0; b1 < 3; b1++) for (let j = 0; j < 5; j++) Aopt[a1][b1] += J[a1][j] * J[b1][j];
         const yOpt = solve3x3(Aopt, eOpt);
-        const ramp = Math.min(1.0, Math.max(0.30, t / 0.06));
+        const ramp = Math.min(1.0, Math.max(0.30, t / rampS));
         for (let j = 0; j < 5; j++) {
           if (state.locked[j]) continue;
-          const qdOpt = -1.35 * (J[0][j] * yOpt[0] + J[1][j] * yOpt[1] + J[2][j] * yOpt[2]);
-          qL[j] = -2.6 * wProx[j] * (psi[j] - psiGoal[j]) + 0.65 * qdOpt;
+          const qdOpt = -1.35 * launchGainScale * (J[0][j] * yOpt[0] + J[1][j] * yOpt[1] + J[2][j] * yOpt[2]);
+          qL[j] = -2.6 * launchGainScale * wProx[j] * (psi[j] - psiGoal[j]) + 0.65 * qdOpt;
         }
         if (!state.locked[1] && psi[1] < -0.40 && sTgt[1] > -40.0 && qL[1] < 0.6) {
-          qL[1] = Math.max(qL[1], 1.15);
+          qL[1] = Math.max(qL[1], 1.15 * launchGainScale);
         }
         let mxL = 0;
         for (let j = 0; j < 5; j++) { qL[j] *= ramp; mxL = Math.max(mxL, Math.abs(qL[j])); }
-        if (mxL > 1.65) for (let j = 0; j < 5; j++) qL[j] *= 1.65 / mxL;
+        if (mxL > launchCap) for (let j = 0; j < 5; j++) qL[j] *= launchCap / mxL;
         return qL;
       };
 
@@ -4953,20 +5021,20 @@ function runSimulationForController(ctrlName, singMode, opts) {
           ePred[r] += 0.55 * corr;
         }
         const dEff = 0.45 * retroDelay + 0.05 + (pvgBuf.length - 1) * dt / 2 + dt / 2;
-        const kPvg = blurGain * ((1.0 / Math.E) / dEff);
+        const kPvg = kScaleEff * blurGain * ((1.0 / Math.E) / dEff);
         const rPx = Math.hypot(ePred[0], ePred[1], ePred[2]);
         kPvgDbg = kPvg; dEffDbg = dEff; rPxDbg = rPx;
         eBarDbg = eBar.slice(); ePredDbg = ePred.slice();
         const wProxVis = [1.0, 1.0, 0.95, 0.72, 0.55];
         const A = [[0.2025, 0, 0], [0, 0.2025, 0], [0, 0, 0.2025]];
         for (let a1 = 0; a1 < 3; a1++) for (let b1 = 0; b1 < 3; b1++) for (let j = 0; j < 5; j++) A[a1][b1] += J[a1][j] * wProxVis[j] * J[b1][j];
-        const y = rPx > 0.35 ? solve3x3(A, ePred) : [0, 0, 0];
+        const y = rPx > epsPxEff ? solve3x3(A, ePred) : [0, 0, 0];
         let mxV = 0;
         for (let j = 0; j < 5; j++) {
           qVis[j] = state.locked[j] ? 0 : -kPvg * wProxVis[j] * (J[0][j] * y[0] + J[1][j] * y[1] + J[2][j] * y[2]);
           mxV = Math.max(mxV, Math.abs(qVis[j]));
         }
-        const vCap = Math.min(sp.maxQd, 1.55);
+        const vCap = urgRatio <= 1.35 ? Math.min(sp.maxQd, 1.65) : Math.min(sp.maxQd, 5.50);
         if (mxV > vCap) for (let j = 0; j < 5; j++) qVis[j] *= vCap / mxV;
       }
       const qLaunch = pvgAlpha < 0.999 ? computeLaunch() : [0, 0, 0, 0, 0, 0];
@@ -7367,6 +7435,9 @@ function updateUIFrame(idx) {
     tel.brake.style.color = state.brakesEngaged ? '#2f6b4f' : '#8b1e1e';
     tel.ts.textContent = `x${state.timeScale}`;
   }
+  if (typeof window.__qwUpdateLiveParamWin === 'function') {
+    window.__qwUpdateLiveParamWin(null, idx);
+  }
   document.getElementById('rngScrub').max = tr.t.length - 1;
   document.getElementById('rngScrub').value = idx;
   document.getElementById('lblTime').textContent = state.theoremMode ? `Faz: ${gazePhase}` : `t = ${tr.t[idx].toFixed(2)} s`;
@@ -8273,7 +8344,7 @@ function buildDiagnosticBundle(activeTraj) {
   }
   return {
     meta: {
-      workbench_version: '1.2.0',
+      workbench_version: '1.3.0',
       build_date: '2026-12-01',
       language: document.documentElement.lang || 'tr',
       captured_at_iso: new Date().toISOString(),
@@ -8322,7 +8393,7 @@ function downloadDiagnosticLog(bundle) {
   window.__lastDiagBundle = b;
   updateDiagBtnBadge(b);
   const ts = new Date().toISOString().replace(/[-:]/g, '').replace(/\..+/, '').replace('T', '_');
-  const name = `robosimu_diag_v1.2.0_${b.meta.active_controller}_${ts}.json`;
+  const name = `robosimu_diag_v1.3.0_${b.meta.active_controller}_${ts}.json`;
   const blob = new Blob([JSON.stringify(b, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -8365,6 +8436,9 @@ function runAndAnimate() {
     window.__lastDiagRef = null;
     const expBtn = document.getElementById('btnExportDiagLog');
     if (expBtn) { expBtn.classList.remove('ready', 'warn'); expBtn.innerHTML = '&#11015; Log İndir (.json)'; }
+  }
+  if (typeof window.__qwUpdateLiveParamWin === 'function') {
+    window.__qwUpdateLiveParamWin({ runMode: 'Tekli Koşu', ctrl: state.controller }, 0);
   }
   updateKPIs();
   renderCompareTable();
@@ -11117,16 +11191,80 @@ const BENCHMARK_SCENARIOS_JS = [
   {
     id: 'S5',
     name: 'S5: Yanal Küre-Dışı Senkron Bel + Kol ([0.42, -0.42, 0.86])',
+    startPosture: 'ready_desk',
     target: [0.42, -0.42, 0.86],
     delayS: 0.06,
     noisePx: 0.25,
     visionMode: 'binocular',
     durS: 3.5,
-    waistSync: true
+    waistSync: true,
+    tier: 'normal'
+  },
+  {
+    id: 'S6',
+    name: 'S6: Kör Sarkık Başlangıç → Orta Raf ([0.38, -0.12, 0.88])',
+    startPosture: 'hanging_natural',
+    target: [0.38, -0.12, 0.88],
+    delayS: 0.06,
+    noisePx: 0.25,
+    visionMode: 'binocular',
+    durS: 3.5,
+    waistSync: true,
+    tier: 'normal'
+  },
+  {
+    id: 'S7',
+    name: 'S7: Kör Yan-Koruma → Karşı Üst Kafa ([0.10, 0.50, 0.85])',
+    startPosture: 'side_guard',
+    target: [0.10, 0.50, 0.85],
+    delayS: 0.08,
+    noisePx: 0.25,
+    visionMode: 'binocular',
+    durS: 3.8,
+    waistSync: true,
+    tier: 'normal'
+  },
+  {
+    id: 'S8',
+    name: 'S8: Kör Sarkık → Kafa Yakını Hassas ([0.10, -0.17, 0.85])',
+    startPosture: 'hanging_natural',
+    target: [0.10, -0.17, 0.85],
+    delayS: 0.06,
+    noisePx: 0.25,
+    visionMode: 'binocular',
+    durS: 3.5,
+    waistSync: true,
+    tier: 'normal'
+  },
+  {
+    id: 'S9',
+    name: 'S9: Kör Çapraz Gövde → Alçak Ön ([0.10, 0.27, 0.30])',
+    startPosture: 'cross_body_rest',
+    target: [0.10, 0.27, 0.30],
+    delayS: 0.08,
+    noisePx: 0.25,
+    visionMode: 'binocular',
+    durS: 3.6,
+    waistSync: true,
+    tier: 'normal'
+  },
+  {
+    id: 'S10',
+    name: 'S10: Acil / Balistik Refleks Uzanma (side_guard, 1.2 s)',
+    startPosture: 'side_guard',
+    target: [0.42, -0.10, 0.86],
+    delayS: 0.06,
+    noisePx: 0.25,
+    visionMode: 'binocular',
+    durS: 1.2,
+    waistSync: true,
+    tier: 'reflex',
+    epsM: 0.022
   }
 ];
 const BENCHMARK_CTRL_LABELS = {
-  pg: 'PV-Governor (Önerilen)',
+  pvg: '★ PV-Governor (Önerilen)',
+  pg: 'Salt Görsel 1/e (Ablasyon)',
   hdap: 'İnsan-HDA',
   hlsl: 'HLSL',
   governor: 'Governor',
@@ -11150,7 +11288,8 @@ function renderAcademicBenchmarkTable() {
   tbody.innerHTML = filtered.map(r => {
     const isProposed = (r.ctrlKey === 'pvg');
     const rowCls = isProposed ? ' class="active-row"' : '';
-    const errBadge = r.finalErrMm <= 6.0
+    const errTolMm = r.epsMm || 6.0;
+    const errBadge = r.finalErrMm <= errTolMm
       ? `<span class="bench-badge-ok">${r.finalErrMm.toFixed(1)}</span>`
       : `<span class="bench-badge-warn">${r.finalErrMm.toFixed(1)}</span>`;
     const osBadge = r.overshootPct <= 2.5
@@ -11158,10 +11297,13 @@ function renderAcademicBenchmarkTable() {
       : `<span style="color:#8f2d2d;font-weight:700;">${r.overshootPct.toFixed(1)}%</span>`;
     const tsTxt = r.settledWithin ? `${r.mt.toFixed(2)}` : `&gt;${r.durS.toFixed(1)} (N/A)`;
     const auxTxt = `θ=${r.maxWaistDeg >= 0 ? '+' : ''}${r.maxWaistDeg.toFixed(1)}° / B=${r.maxNeckMm.toFixed(1)}mm`;
+    const privTxt = r.ctrlKey === 'pvg'
+      ? 'yok (piksel + 4-bit bölge)'
+      : (r.ctrlKey === 'pg' ? 'yok (piksel + zaman)' : 'metrik 3B, gerçek δ, q');
     return `<tr${rowCls}>
       <td style="font-size:10px;">${r.scenarioShort}</td>
       <td>${r.ctrlLabel}</td>
-      <td style="font-size:10px;">${(r.ctrlKey === 'pvg' || r.ctrlKey === 'pg') ? 'yok (piksel + zaman)' : 'metrik 3B, gerçek δ, q'}</td>
+      <td style="font-size:10px;">${privTxt}</td>
       <td>${errBadge}</td>
       <td>${osBadge}</td>
       <td>${tsTxt}</td>
@@ -11226,7 +11368,7 @@ function runAcademicBenchmarkSuiteJS() {
 }
 function __runAcademicBenchmarkSuiteJS() {
   const statusEl = document.getElementById('benchStatus');
-  if (statusEl) statusEl.textContent = 'Hesaplanıyor (5 senaryo × 6 kontrolcü)…';
+  if (statusEl) statusEl.textContent = 'Hesaplanıyor (10 senaryo × 8 kontrolcü)…';
   const tStart = performance.now();
   const snapHead = snapshotHeadWaistState();
   const snapQ0 = Q0.slice();
@@ -11243,31 +11385,37 @@ function __runAcademicBenchmarkSuiteJS() {
   const snapTgtPitch = state.targetPitchDeg;
   const snapTgtYaw = state.targetYawDeg;
   const rows = [];
-  // ready_desk: the hand starts inside both eyes' field of view (retracted_compact sits just below the image)
   const compactQ = (POSTURES.ready_desk || POSTURES.retracted_compact || [0, 20, 95, 0, 25, 0]).map(d => d * DEG);
   try {
-    Q0 = compactQ.slice();
     state.gazeMode = 'mid';
-    state.speedTierName = 'normal';
     state.goalRollDeg = 0;
     state.targetRollDeg = 0;
     state.targetPitchDeg = 0;
     state.targetYawDeg = 0;
     const ctrls = ['pvg', 'pg', 'hdap', 'hlsl', 'governor', 'pid', 'lqr', 'fixed'];
     BENCHMARK_SCENARIOS_JS.forEach(sc => {
+      const spPost = (sc.startPosture && POSTURES[sc.startPosture]) ? POSTURES[sc.startPosture].map(d => d * DEG) : compactQ;
+      Q0 = spPost.slice();
       state.target = sc.target.slice();
       state.delay = sc.delayS;
       state.noisePx = sc.noisePx;
-      state.speed = {
-        vmax: 0.55,
-        maxQd: 1.80,
-        kScale: 1.00,
-        eps: 0.004,
-        phiMin: 0.28,
-        gamma: 0.55,
-        termP: 0.45,
-        dur: sc.durS
-      };
+      if (sc.tier === 'reflex' && typeof SPEED_TIERS !== 'undefined' && SPEED_TIERS.reflex) {
+        const rb = SPEED_TIERS.reflex.base;
+        state.speedTierName = 'reflex';
+        state.speed = { vmax: rb.vmax, maxQd: rb.maxQd, kScale: rb.kScale, eps: rb.eps / 1000.0, phiMin: rb.phiMin, gamma: rb.gamma, termP: rb.termP, dur: sc.durS };
+      } else {
+        state.speedTierName = 'normal';
+        state.speed = {
+          vmax: 0.55,
+          maxQd: 1.80,
+          kScale: 1.00,
+          eps: 0.004,
+          phiMin: 0.28,
+          gamma: 0.55,
+          termP: 0.45,
+          dur: sc.durS
+        };
+      }
       ctrls.forEach(c => {
         state.visionMode = sc.visionMode;
         const sing = (sc.id === 'S3' && (c === 'pid' || c === 'lqr' || c === 'fixed')) ? 'plain_dls' : 'human_wdls';
@@ -11276,9 +11424,10 @@ function __runAcademicBenchmarkSuiteJS() {
         const m = rec.metrics;
         rows.push({
           scenarioId: sc.id,
-          scenarioShort: sc.id + ' (' + sc.visionMode.replace('binocular', 'Binok').replace('mono_left', 'Mono') + ')',
+          scenarioShort: sc.id + ' (' + sc.visionMode.replace('binocular', 'Binok').replace('mono_left', 'Mono') + (sc.tier === 'reflex' ? '/Refl' : '') + ')',
           scenarioName: sc.name,
           durS: sc.durS,
+          epsMm: sc.epsM ? sc.epsM * 1000.0 : 6.0,
           ctrlKey: c,
           ctrlLabel: BENCHMARK_CTRL_LABELS[c] || c,
           finalErrMm: m.finalErrMm,
@@ -12190,8 +12339,8 @@ runAndAnimate();
   const $ = id => document.getElementById(id);
   if (!$('cardPaperPlayer') || typeof ZONE_BENCH_PAPER === 'undefined') return;
   const ZN = { Z1: 'yakın', Z2: 'orta', Z3: 'sınır', Z4: 'erişilemez' };
-  const CTRL = ['pg', 'governor', 'fixed', 'pid'];
-  const CL = { pg: '① PV-Governor (Önerilen)', governor: '② Oracle 1/e yöneticisi (varyant)', fixed: '④ Sabit kazanç P (literatür)', pid: '③ PID (literatür)' };
+  const CTRL = ['pvg', 'pg', 'governor', 'fixed', 'pid'];
+  const CL = { pvg: '① ★ PV-Governor (Önerilen)', pg: '② Salt Görsel 1/e (Ablasyon)', governor: '③ Oracle 1/e yöneticisi (referans)', fixed: '④ Sabit kazanç P (literatür)', pid: '⑤ PID (literatür)' };
   const PAPER = {
     'binocular|0.06': { pg: [88, 5.3, 2.50], governor: [100, 1.6, 0.84], fixed: [100, 11.5, 0.87], pid: [44, 10.8, 0.60] },
     'binocular|0.15': { pg: [97, 3.2, 2.02], governor: [100, 1.5, 1.08], fixed: [6, 66.3, null], pid: [3, 65.8, null] },
@@ -12252,7 +12401,7 @@ runAndAnimate();
         const mos = R.length ? Math.max(...R.map(r => r.overshootPct)) : null;
         const mt = med(R.filter(r => r.ok).map(r => r.mt));
         const stop = U.length ? 100 * U.filter(r => r.minW >= 1e-3).length / U.length : null;
-        const pu = c === 'pg' ? PAPER_UNR[k] : 0;
+        const pu = (c === 'pg' || c === 'pvg') ? (PAPER_UNR[k] || 0) : 0;
         html += '<tr><td>' + CL[c] + '</td><td>' + R.length + '</td>'
           + '<td>' + (succ === null ? '—' : succ.toFixed(0) + ' %') + ' · <span class="pp-paper">' + (pp[0] === null ? '—' : pp[0] + ' %') + '</span></td>'
           + '<td>' + (mos === null ? '—' : f1(mos) + ' %') + ' · <span class="pp-paper">' + (pp[1] === null ? '—' : pp[1] + ' %') + '</span></td>'
@@ -12302,6 +12451,9 @@ runAndAnimate();
     const out = simJob(j);
     P.cur = { tr: out.tr, row: out.row, j }; P.frameF = 0; P.anim = true;
     state.controller = j.c; state.traj = out.tr; state.frameIdx = 0;
+    if (typeof window.__qwUpdateLiveParamWin === 'function') {
+      window.__qwUpdateLiveParamWin({ runMode: 'Makale Taraması ' + (P.i + 1) + '/' + P.jobs.length + ' (' + j.z + ' H' + (j.i + 1) + ')', ctrl: j.c }, 0);
+    }
     zoneOn(j.z);
     const lab = (j.vm === 'binocular' ? 'iki göz' : 'tek göz') + ', ' + Math.round(j.dl * 1000) + ' ms';
     status('Uzanma <b>' + (P.i + 1) + ' / ' + P.jobs.length + '</b> · bölge <b>' + j.z + ' (' + ZN[j.z] + ')</b> · hedef ' + (j.i + 1) + ' · başlangıç duruşu #' + (j.i + 1)
@@ -12402,15 +12554,19 @@ var MODEL_CAT_LABEL = { this: 'Önerilen Model', var: 'Varyant / Ablasyon', lit:
     lqr: ['LQR', 'LQR — Doğrusal Karesel Düzenleyici (literatür)'], fixed: ['Sabit (P)', 'Sabit kazanç P — oransal görsel servo (literatür)'],
     bio: ['Biyo-Pulse', 'Biyo-Pulse — biyomimetik darbe (ek keşif modeli)'] };
   GHOST_MODELS.forEach(m => { if (L[m.id]) { m.short = L[m.id][0]; m.label = L[m.id][1]; } });
+  if (!GHOST_MODEL_MAP.pvg) {
+    const pvg = { id: 'pvg', short: 'PV-Gov. (Önerilen)', label: 'PV-Governor — iki fazlı özduyumsal–görsel 1/e yöneticisi (Önerilen)', color: '#c2410c', rgba: 'rgba(194, 65, 12, 0.55)', dash: [8, 3] };
+    GHOST_MODELS.unshift(pvg); GHOST_MODEL_MAP.pvg = pvg;
+  }
   if (!GHOST_MODEL_MAP.pg) {
-    const pg = { id: 'pg', short: 'PV-Gov. (Önerilen)', label: 'Görsel-Tekil 1/e Yöneticisi — Algısal 1/e hız yöneticisi (önerilen model)', color: '#c2410c', rgba: 'rgba(194, 65, 12, 0.55)', dash: [8, 3] };
-    GHOST_MODELS.unshift(pg); GHOST_MODEL_MAP.pg = pg;
+    const pg = { id: 'pg', short: 'Görsel-Tekil 1/e', label: 'Görsel-Tekil 1/e Yöneticisi — algısal ablasyon (yalnız piksel + zaman)', color: '#7c3aed', rgba: 'rgba(124, 58, 237, 0.50)', dash: [4, 4] };
+    GHOST_MODELS.push(pg); GHOST_MODEL_MAP.pg = pg;
   }
   if (typeof BENCHMARK_CTRL_LABELS !== 'undefined') Object.assign(BENCHMARK_CTRL_LABELS, {
-    pg: 'PV-Governor (Önerilen)', governor: 'Oracle 1/e yöneticisi (varyant)', hdap: 'HDA (Varyant)', hlsl: 'HLSL (Varyant)',
-    bio: 'Biyo-Pulse (Varyant)', pid: 'PID (literatür)', lqr: 'LQR (literatür)', fixed: 'Sabit kazanç P (literatür)' });
-  if (state.ghostModels && state.ghostModels.indexOf('pg') < 0 && state.controller !== 'pg') state.ghostModels.unshift('pg');
-  if (state.controller === 'pg') state.ghostModels = ['governor', 'pid'];
+    pvg: '★ PV-Governor (Önerilen)', pg: 'Salt Görsel 1/e (Ablasyon)', governor: 'Oracle 1/e yöneticisi (varyant)', hdap: 'HDA (Varyant)', hlsl: 'HLSL (Varyant)',
+    bio: 'Biyo-Pulse (Varyant)', pid: 'Klasik PID (Baseline)', lqr: 'LQR (Baseline)', fixed: 'Sabit kazanç P (Baseline)' });
+  if (state.ghostModels && state.ghostModels.indexOf('pvg') < 0 && state.controller !== 'pvg') state.ghostModels.unshift('pvg');
+  if (state.controller === 'pvg') state.ghostModels = ['pg', 'governor', 'pid'];
 })();
 renderGhostModelBar = function () {
   const bar = document.getElementById('ghostModelBar');
@@ -12667,74 +12823,13 @@ try { renderGhostModelBar(); } catch (e) { }
   // diagram button on the 3D scene
   const sb = document.getElementById('btnSceneDiagram');
   if (sb) sb.addEventListener('click', e => { e.stopPropagation(); const h = document.getElementById('btnFloatDiagram'); if (h) h.click(); });
-
-  // ---------- purpose modal with animation ----------
-  const MD = T.modal;
-  const ov = document.createElement('div'); ov.id = 'qwPurpose'; ov.setAttribute('role', 'dialog');
-  ov.innerHTML = '<div class="box"><h2>🎯 ' + MD.title + '</h2><p class="lead">' + MD.lead + '</p>'
-    + '<canvas id="qwPurposeCv" width="1720" height="600"></canvas>'
-    + '<div class="steps">' + MD.steps.map((s, i) => '<div class="step" data-i="' + i + '"><span class="ic">' + s[0] + '</span><b>' + (i + 1) + '. ' + s[1] + '</b>' + s[2] + '</div>').join('') + '</div>'
-    + '<div class="cols"><div><h3>' + MD.why_t + '</h3><ul>' + MD.why.map(w => '<li>' + w + '</li>').join('') + '</ul></div><div><h3>' + MD.now_t + '</h3><p style="margin:0">' + MD.now + '</p></div></div>'
-    + '<div class="acts"><button class="rp">' + MD.replay + '</button><button class="go">' + MD.try_btn + '</button><button class="cl">' + MD.close + '</button></div></div>';
-  document.body.appendChild(ov);
-  const cv = ov.querySelector('canvas') || document.getElementById('qwPurposeCv'); if (!cv || !cv.getContext) return; const ctx = cv.getContext('2d');
-  // e'(t) = -k e(t - d), d = 1 (time in units of the delay); history e = 1
-  function sim(kd) { const h = 1 / 120, lag = 120, n = 9 * 120, e = new Array(n + lag).fill(1);
-    for (let i = lag; i < n + lag - 1; i++) e[i + 1] = e[i] - h * kd * e[i - lag]; return e; }
-  const EA = sim(1.2), EB = sim(1 / Math.E), LAG = 120;
-  let f = 0, raf = null, stepT = null;
-  const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function lane(y, E, label, col, i) {
-    const W = cv.width, x0 = 150, x1 = Math.round(W * 0.58), X = e => Math.min(W - 60, x0 + (1 - e) * (x1 - x0));
-    ctx.fillStyle = '#1f2937'; ctx.font = '600 30px Inter, system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillText(label, 40, y - 78);
-    ctx.strokeStyle = '#e5e1da'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(W - 70, y); ctx.stroke();
-    ctx.fillStyle = 'rgba(220,38,38,.08)'; ctx.fillRect(x1, y - 46, W - 70 - x1, 92);
-    ctx.strokeStyle = '#e0a04a'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(x1, y, 30, 0, 7); ctx.stroke();
-    ctx.fillStyle = '#9a6a1f'; ctx.font = '500 22px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(MD.target, x1, y + 62);
-    // trail
-    ctx.strokeStyle = col; ctx.globalAlpha = .35; ctx.lineWidth = 5; ctx.beginPath();
-    for (let j = Math.max(LAG, i - 160); j <= i; j += 2) { const xx = X(E[j]); if (j === Math.max(LAG, i - 160)) ctx.moveTo(xx, y); else ctx.lineTo(xx, y); } ctx.stroke(); ctx.globalAlpha = 1;
-    // delayed view (what the camera reports)
-    const xg = X(E[Math.max(0, i - LAG)]);
-    ctx.fillStyle = 'rgba(47,95,167,.28)'; ctx.beginPath(); ctx.arc(xg, y, 22, 0, 7); ctx.fill();
-    ctx.fillStyle = '#2f5fa7'; ctx.font = '500 20px Inter, sans-serif'; ctx.fillText('👁 ' + MD.ghost, xg, y - 34);
-    const xh = X(E[i]); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(xh, y, 24, 0, 7); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.font = '700 22px Inter, sans-serif'; ctx.fillText('✋', xh, y + 8);
-    if (xh > x1 + 6) { ctx.fillStyle = '#b91c1c'; ctx.font = '800 28px Inter, sans-serif'; ctx.textAlign = 'right'; ctx.fillText('⚠ ' + MD.over, W - 70, y - 78); ctx.textAlign = 'center'; }
-  }
-  function draw() {
-    const i = Math.min(EA.length - 1, LAG + f);
-    ctx.clearRect(0, 0, cv.width, cv.height); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height);
-    lane(170, EA, MD.lane_a, '#8f2d2d', i); lane(450, EB, MD.lane_b, '#c2410c', i);
-    ctx.fillStyle = '#e5e1da'; ctx.fillRect(40, cv.height - 22, cv.width - 80, 8);
-    ctx.fillStyle = '#c2410c'; ctx.fillRect(40, cv.height - 22, (cv.width - 80) * (i - LAG) / (EA.length - 1 - LAG), 8);
-  }
-  function loop() { f += 2; draw(); if (LAG + f >= EA.length - 1) { raf = setTimeout(() => { f = 0; loop(); }, 1600); return; } raf = requestAnimationFrame(loop); }
-  function startAnim() { stopAnim(); f = reduce ? EA.length : 0; if (reduce) { draw(); } else loop();
-    const steps = ov.querySelectorAll('.step'); let k = 0; if (!steps.length) return; steps.forEach(s => s.classList.remove('on')); steps[0].classList.add('on');
-    stepT = setInterval(() => { steps.forEach(s => s.classList.remove('on')); k = (k + 1) % steps.length; steps[k].classList.add('on'); }, 1800); }
-  function stopAnim() { if (raf) { cancelAnimationFrame(raf); clearTimeout(raf); raf = null; } if (stepT) { clearInterval(stepT); stepT = null; } }
-  function openP() { ov.classList.add('open'); startAnim(); }
-  function closeP() { ov.classList.remove('open'); stopAnim(); }
-  ov.addEventListener('click', e => { if (e.target === ov) closeP(); });
-  ov.querySelector('.cl').onclick = closeP; ov.querySelector('.rp').onclick = startAnim;
-  ov.querySelector('.go').onclick = () => {
-    closeP();
-    const s = document.getElementById('selController'); if (s) { s.value = 'pvg'; s.dispatchEvent(new Event('change', { bubbles: true })); s.dispatchEvent(new Event('input', { bubbles: true })); }
-    state.controller = 'pvg';
-    try { renderGhostModelBar(); } catch (e) { }
-    const run = document.getElementById('btnRunReach'); if (run) run.click();
-    const sc = document.getElementById('pwScene'); if (sc) sc.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  };
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && ov.classList.contains('open')) closeP(); });
-  const pb = document.getElementById('btnPurpose'); if (pb) pb.addEventListener('click', openP);
 })();
 </script>
 
 <script>
 // ===== R6: naming, paper-experiment hub, delay sweep, correct in-view flags, animated project story =====
 (function R6() {
-  const L = {"groups": {"this": "Önerilen Model: PV-Governor", "var": "Varyantlar ve Ablasyonlar", "lit": "Mevcut Yöntemler (Baselines)"}, "short_tag": {"this": "ÖNERİLEN", "var": "VARYANT", "lit": "LİTERATÜR"}, "names": {"pvg": ["PV-Governor", "PV-Governor — iki fazlı özduyumsal–görsel 1/e yöneticisi (Önerilen)"], "pg": ["Görsel-Tekil 1/e", "Görsel-Tekil 1/e Yöneticisi (Ablasyon)"], "governor": ["Oracle 1/e", "Oracle 1/e Yöneticisi (Varyant)"], "hlsl": ["HLSL", "HLSL (Varyant)"], "hdap": ["HDA", "HDA (Varyant)"], "bio": ["Biyo-Pulse", "Biyo-Pulse (Varyant)"], "pid": ["PID", "PID (Baseline)"], "lqr": ["LQR", "LQR (Baseline)"], "fixed": ["Sabit (P)", "Sabit Kazanç P (Baseline)"]}, "colors": ["#c2410c", "#1e3a8a", "#6b7280", "#0f766e", "#7c3aed"], "delay_note": "<div style=\"font-size:11.5px;color:#6b6258\">Bu tarama tarayıcıdaki insansı kolda çalışır. Gri “makale” değerleri makalenin Tablo 7’sindan, yani <b>altı eksenli kol</b> üzerindeki Python deneyinden gelir: kol farklı olduğu için sayıların aynı olması beklenmez; karşılaştırılan <b>eğilimdir</b> (gecikme büyüdükçe kim aşıyor, kim güvenli kalıyor).</div>", "strip": {"show": "Kartı göster", "stop": "■ Durdur", "next": "sırada:", "label": {"delay": "Gecikme taraması", "w60": "Çalışma hacmi, set A", "w150m": "Çalışma hacmi, set B", "full": "Çalışma hacmi, tam protokol"}}, "charts": {"ett": {"xlab": "Zaman, gecikme cinsinden (t/δ)", "ylab": "Kalan mesafe e(t)/e₀", "xticks": [0, 2, 4, 6, 8, 10, 12], "yticks": [-0.8, -0.4, 0, 0.4, 0.8, 1], "ymin": -0.85, "ymax": 1.05, "zero": true, "xmin": 0, "xmax": 12, "series": [{"kd": 0.2, "color": "#0f766e", "tag": "kδ = 0,2", "label": "kδ = 0,2 — küçük kazanç: hedefi geçmez ama çok yavaş yaklaşır", "pts": [], "lx": 6.0, "dy": -26}, {"kd": 0.36787944117144233, "color": "#c2410c", "tag": "kδ = 1/e", "label": "kδ = 1/e ≈ 0,37 — hedefi geçmeden yaklaşmanın en hızlısı (Görsel-Tekil 1/e Yöneticisi bu değeri seçer)", "pts": [], "w": 7, "lx": 2.4, "dy": -24}, {"kd": 0.6, "color": "#2f5fa7", "tag": "kδ = 0,6", "label": "kδ = 0,6 — sınırın biraz üstü: el hedefi az geçer, sonra geri gelir", "pts": [], "dash": [14, 8], "dy": 26, "lx": 3.0}, {"kd": 1.2, "color": "#6b7280", "tag": "kδ = 1,2", "label": "kδ = 1,2 — sınırın üç katı: el hedefi delip salınır", "pts": [], "lx": 1.8, "dy": 30}]}, "os_delay": {"xlab": "Görsel gecikme (ms)", "ylab": "En büyük aşma (%), logaritmik", "logy": true, "ymin": 0.4, "ymax": 400, "yticks": [0.5, 1, 2, 5, 10, 20, 50, 100, 200], "xticks": [30, 60, 100, 150, 200], "markers": true, "xmin": 30, "xmax": 200, "series": [{"label": "① PV-Governor (Önerilen)", "tag": "", "color": "#c2410c", "pts": [[30, 3.5], [60, 2.8], [100, 2.0], [150, 0.9], [200, 0.6]], "dy": 0, "w": 7}, {"label": "② Oracle 1/e yöneticisi (varyant)", "tag": "", "color": "#1e3a8a", "pts": [[30, 18.6], [60, 9.9], [100, 5.3], [150, 3.7], [200, 3.0]], "dy": 0}, {"label": "③ PID, 30 ms’de ayarlı (literatür)", "tag": "", "color": "#6b7280", "pts": [[30, 29.7], [60, 53.3], [100, 134.8], [150, 211.1], [200, 250.7]], "dy": -14}, {"label": "④ Sabit kazanç P, 30 ms’de ayarlı (literatür)", "tag": "", "color": "#0f766e", "pts": [[30, 29.7], [60, 53.7], [100, 135.0], [150, 212.5], [200, 251.1]], "dy": 18, "dash": [14, 8]}, {"label": "⑤ Sabit kazanç P, bu kol için yeniden ayarlı k = 1,5 (literatür)", "tag": "", "color": "#7c3aed", "pts": [[30, 4.6], [60, 4.9], [100, 5.2], [150, 5.6], [200, 6.0]], "dy": -10, "dash": [6, 6]}]}, "succ_delay": {"xlab": "Görsel gecikme (ms)", "ylab": "Başarı (%)", "ymin": 0, "ymax": 105, "yticks": [0, 20, 40, 60, 80, 100], "xticks": [30, 60, 100, 150, 200], "markers": true, "xmin": 30, "xmax": 200, "series": [{"label": "① PV-Governor (Önerilen)", "tag": "", "color": "#c2410c", "pts": [[30, 100], [60, 100], [100, 100], [150, 100], [200, 92]], "dy": 0, "w": 7}, {"label": "② Oracle 1/e yöneticisi (varyant)", "tag": "", "color": "#1e3a8a", "pts": [[30, 92], [60, 100], [100, 100], [150, 100], [200, 100]], "dy": -14}, {"label": "③ PID, 30 ms’de ayarlı (literatür)", "tag": "", "color": "#6b7280", "pts": [[30, 83], [60, 58], [100, 17], [150, 0], [200, 0]], "dy": -12}, {"label": "④ Sabit kazanç P, 30 ms’de ayarlı (literatür)", "tag": "", "color": "#0f766e", "pts": [[30, 83], [60, 67], [100, 17], [150, 0], [200, 0]], "dy": 16, "dash": [14, 8]}, {"label": "⑤ Sabit kazanç P, bu kol için yeniden ayarlı k = 1,5 (literatür)", "tag": "", "color": "#7c3aed", "pts": [[30, 100], [60, 100], [100, 100], [150, 100], [200, 100]], "dy": 20, "dash": [6, 6]}]}, "fps_os": {"xlab": "Kamera hızı (kare/saniye, fps)", "ylab": "En büyük aşma (%)", "ymin": 0, "ymax": 36, "yticks": [0, 5, 10, 15, 20, 25, 30, 35], "xticks": [0, 1, 2, 3, 4], "xtl": ["15", "30", "60", "100", "200"], "markers": true, "xmin": 0, "xmax": 4, "series": [{"label": "PV-Governor (Önerilen), 60 ms görsel gecikme", "tag": "60 ms", "color": "#c2410c", "pts": [[0, 31.9], [1, 6.6], [2, 7.0], [3, 2.6], [4, 3.6]], "dy": 0, "w": 7}, {"label": "PV-Governor (Önerilen), 150 ms görsel gecikme", "tag": "150 ms", "color": "#1e3a8a", "pts": [[0, 34.0], [1, 6.1], [2, 6.6], [3, 0.8], [4, 2.6]], "dy": 18, "dash": [14, 8]}]}, "fps_succ": {"xlab": "Kamera hızı (kare/saniye, fps)", "ylab": "Başarı (%)", "ymin": 0, "ymax": 105, "yticks": [0, 20, 40, 60, 80, 100], "xticks": [0, 1, 2, 3, 4], "xtl": ["15", "30", "60", "100", "200"], "markers": true, "xmin": 0, "xmax": 4, "series": [{"label": "PV-Governor (Önerilen), 60 ms görsel gecikme", "tag": "60 ms", "color": "#c2410c", "pts": [[0, 79], [1, 100], [2, 100], [3, 100], [4, 100]], "dy": 0, "w": 7}, {"label": "PV-Governor (Önerilen), 150 ms görsel gecikme", "tag": "150 ms", "color": "#1e3a8a", "pts": [[0, 50], [1, 100], [2, 100], [3, 96], [4, 100]], "dy": 18, "dash": [14, 8]}]}, "fps_k": {"xlab": "Kamera hızı (kare/saniye, fps)", "ylab": "Seçilen kazanç k (1/s)", "ymin": 0, "ymax": 3.2, "yticks": [0, 0.5, 1, 1.5, 2, 2.5, 3], "xticks": [0, 1, 2, 3, 4], "xtl": ["15", "30", "60", "100", "200"], "markers": true, "xmin": 0, "xmax": 4, "series": [{"label": "PV-Governor (Önerilen), 60 ms görsel gecikme", "tag": "60 ms", "color": "#c2410c", "pts": [[0, 1.13], [1, 1.81], [2, 2.43], [3, 2.45], [4, 2.83]], "dy": 0, "w": 7}, {"label": "PV-Governor (Önerilen), 150 ms görsel gecikme", "tag": "150 ms", "color": "#1e3a8a", "pts": [[0, 0.88], [1, 1.25], [2, 1.52], [3, 1.53], [4, 1.67]], "dy": 18, "dash": [14, 8]}]}, "pred_obs": {"xlab": "Deney (Tablo 9)", "ylab": "En büyük aşma (%)", "ymin": 0, "ymax": 50, "yticks": [0, 10, 20, 30, 40, 50], "xticks": [0, 1, 2, 3, 4, 5, 6], "xtl": ["GT 60", "GT 150", "Y 30", "Y 60", "Y 100", "Y 150", "Y 200"], "xmin": -0.5, "xmax": 6.5, "series": [{"label": "Kuramın önceden söylediği (simülatörden hiçbir sayı ayarlanmadan)", "tag": "öngörü", "color": "#1e3a8a", "pts": [[0, 12.2], [1, 46.7], [2, 0.5], [3, 1.9], [4, 4.1], [5, 6.5], [6, 8.5]], "dy": 0, "noline": true, "dx": -9}, {"label": "Simülatörde ölçülen", "tag": "ölçüm", "color": "#c2410c", "pts": [[0, 11.6], [1, 41.9], [2, 3.9], [3, 3.7], [4, 3.3], [5, 3.0], [6, 2.5]], "dy": 22, "noline": true, "dx": 9}]}}, "hub": {"title": "📊 Makale deneyleri — hepsi tek yerde", "lead": "Makalede raporladığımız <b>bütün karşılaştırmalar</b> aşağıda. Her deneyde: ne sınandığı, sonuç tablosu, numaralı çizgili bir grafik ve nasıl okunacağı var. Çizgilerin <b>numarası</b> tablodaki numarayla aynıdır: ① her zaman <b>PV-Governor (Önerilen)</b>dir. Tarayıcıda çalıştırılabilen deneylerin altında <b>▶</b> düğmesi vardır; kol 3B sahnede gerçekten hareket eder ve sonuçlar makaledeki değerlerin yanında birikir. Diğer deneyler altı eksenli kolun Python simülasyonundadır; onları üreten komut yazılıdır.", "run_all": "▶ Tarayıcıda çalışanların hepsini sırayla çalıştır", "run_delay": "▶ Gecikme taraması (120 uzanma)", "run_a": "▶ Çalışma hacmi, set A (48)", "run_b": "▶ Çalışma hacmi, set B — tek göz (48)", "run_full": "▶ Tam protokol (1728 + 576, animasyonsuz)", "run_hint": "Çalışırken sayfanın üstünde turuncu bir ilerleme şeridi görünür; oradan durdurabilir ya da sonuç kartına gidebilirsiniz.", "read": "Nasıl okunur:", "run_this": "Bu deneyi tarayıcıda çalıştır", "python": "Bu deney Python simülasyonundadır. Komut veya ham veri:", "btn_tip": "Makaledeki bütün deneyleri aç: tablolar, numaralı grafikler ve tarayıcıda toplu çalıştırma", "header_btn": "📊 Makale deneyleri"}, "exps": [{"id": "D1", "title": "Ana karşılaştırma: gecikme büyüdükçe kim güvenli kalıyor?", "src": "Makale Tablo 7 · altı eksenli kol · 12 hedef × 2 tohum", "what": "Aynı 12 hedef beş gecikmede (30–200 ms) beş kontrolcüyle denenir. Hücre: başarı / en büyük aşma / medyan hareket süresi. ① PV-Governor (Önerilen); ② Oracle 1/e yöneticisi (varyant); ③ PID, 30 ms’de ayarlı (literatür); ④ Sabit kazanç P, 30 ms’de ayarlı (literatür); ⑤ Sabit kazanç P, bu kol için yeniden ayarlı k = 1,5 (literatür)", "chart": "os_delay", "table": {"h": ["Gecikme", "①", "②", "③", "④", "⑤"], "r": [{"c": ["30 ms", "100 % / 3,5 % / 1,06 s", "92 % / 18,6 % / 3,71 s", "83 % / 29,7 % / 4,50 s", "83 % / 29,7 % / 4,50 s", "100 % / 4,6 % / 1,53 s"]}, {"c": ["60 ms", "100 % / 2,8 % / 1,30 s", "100 % / 9,9 % / 0,42 s", "58 % / 53,3 % / 4,84 s", "67 % / 53,7 % / 4,81 s", "100 % / 4,9 % / 1,50 s"]}, {"c": ["100 ms", "100 % / 2,0 % / 1,67 s", "100 % / 5,3 % / 0,61 s", "17 % / 134,8 % / —", "17 % / 135,0 % / —", "100 % / 5,2 % / 1,40 s"]}, {"c": ["150 ms", "100 % / 0,9 % / 2,12 s", "100 % / 3,7 % / 0,96 s", "0 % / 211 % / —", "0 % / 213 % / —", "100 % / 5,6 % / 1,31 s"]}, {"c": ["200 ms", "92 % / 0,6 % / 2,40 s", "100 % / 3,0 % / 1,27 s", "0 % / 251 % / —", "0 % / 251 % / —", "100 % / 6,0 % / 1,12 s"]}]}, "read": "Önce ① turuncu kalın çizgiye bakın: her gecikmede %4’ün altında kalır. ③ gri ve ④ yeşil kesikli çizgiler (30 ms’de ayarlanıp bırakılan klasik yöntemler) 100 ms’den sonra %135–251’e çıkar; tablo bu kontrolcülerin o gecikmelerde neredeyse hiç yerleşemediğini gösterir. ② lacivert çizgi (aynı 1/e sınırı, ama gerçek gecikmeyi bedava alıyor) 30 ms’de %18,6 aşar, çünkü servo gecikmesini ve ortalamayı hesaba katmaz. ⑤ mor kesikli çizgi bu kol için yeniden ayarlanmış sabit kazançtır: eşit güvenilir ve 60 ms’den sonra daha hızlıdır. ①’in bedeli süredir: 60–200 ms’de ②’ye göre 1,9–3,1 kat uzun sürer.", "run": "delay", "cmd": "python scripts/run_v5.py"}, {"id": "D2", "title": "Güvenliği ne taşıyor? (ablasyon)", "src": "Makale Tablo 8 · 12 hedef", "what": "Görsel-Tekil 1/e Yöneticisi’ın parçaları tek tek çıkarılır. Hücre: en büyük aşma / medyan süre / başarı.", "table": {"h": ["Değişken", "60 ms", "150 ms"], "r": [{"ours": true, "c": ["① Tam yasa (önerilen model)", "2,8 % / 1,30 s / 100 %", "0,9 % / 2,12 s / 100 %"]}, {"c": ["Ortalama yok (n = 1)", "5,6 % / 1,24 s / 100 %", "5,0 % / 1,99 s / 100 %"]}, {"c": ["Jacobian’ı hareket sırasında güncelle (Broyden)", "33,8 % / 0,84 s / 100 %", "9,5 % / 1,39 s / 92 %"]}, {"c": ["Gecikme terimi çıkarıldı", "11,5 % / 0,88 s / 100 %", "41,9 % / 0,80 s / 100 %"]}, {"c": ["Öğrenilen servo gecikmesi yerine sabit 200 ms", "0,2 % / 2,77 s / 83 %", "0,0 % / 3,24 s / 75 %"]}]}, "read": "Gecikme terimini çıkarmak aşmayı %42’ye çıkarır: güvenliği taşıyan şey odur. Jacobian’ı yolda güncellemek hızlandırır ama güvenliği bozar. Gecikmeyi fazla tahmin etmek hiç aşmaz ama uzanmaların dörtte birini zamanında bitiremez.", "cmd": "python scripts/run_v5.py"}, {"id": "D3", "title": "Kuram sonucu önceden söylüyor mu?", "src": "Makale Tablo 9", "what": "Bir parça çıkarılınca kazancın kaç katına çıktığı formülden hesaplanır ve bundan beklenen aşma, ölçülenle karşılaştırılır. GT: gecikme terimi yok; Y: gecikme yarım bildirildi; sayı: gecikme (ms).", "chart": "pred_obs", "table": {"h": ["Deney", "Kazanç ×", "Öngörü", "Ölçüm"], "r": [{"c": ["Gecikme terimi yok, 60 ms", "1,65", "12,2 %", "11,6 %"]}, {"c": ["Gecikme terimi yok, 150 ms", "2,64", "46,7 %", "41,9 %"]}, {"c": ["Yarım bildirilen gecikme, 30 ms", "1,14", "0,5 %", "3,9 %"]}, {"c": ["Yarım bildirilen gecikme, 60 ms", "1,25", "1,9 %", "3,7 %"]}, {"c": ["Yarım bildirilen gecikme, 100 ms", "1,36", "4,1 %", "3,3 %"]}, {"c": ["Yarım bildirilen gecikme, 150 ms", "1,45", "6,5 %", "3,0 %"]}, {"c": ["Yarım bildirilen gecikme, 200 ms", "1,53", "8,5 %", "2,5 %"]}]}, "read": "Mavi noktalar (1) kuramın, turuncu noktalar (2) simülatörün sayısıdır. İlk iki deneyde iki nokta neredeyse üst üstedir: kuram %12 ve %47 dedi, ölçülen %12 ve %42. Yarım bildirilen gecikmede ölçülen aşma %2,5–3,9’da kalır, çünkü gecikme etkin gecikmenin dört parçasından yalnız biridir.", "cmd": "python scripts/verify_margin_theory.py"}, {"id": "D4", "title": "Robot değişirse ne olur?", "src": "Makale Tablo 10 · 8 hedef", "what": "Eklem servosu yavaşlatılır (10 → 5 rad/s) ya da hızlandırılır (30 rad/s); sabit kazanç yeniden ayarlanmaz. Hücre: başarı / en büyük aşma / medyan süre.", "table": {"h": ["Servo, gecikme", "① önerilen model", "⑤ k = 1.5"], "r": [{"c": ["5 rad/s, 60 ms", "100 % / 6,4 % / 1,84 s", "88 % / 11,5 % / 1,95 s"]}, {"c": ["5 rad/s, 150 ms", "100 % / 3,8 % / 2,62 s", "75 % / 14,4 % / 3,21 s"]}, {"c": ["10 rad/s, 60 ms", "100 % / 1,8 % / 1,67 s", "100 % / 4,9 % / 1,42 s"]}, {"c": ["10 rad/s, 150 ms", "100 % / 0,7 % / 2,43 s", "100 % / 5,6 % / 1,25 s"]}, {"c": ["30 rad/s, 60 ms", "100 % / 2,7 % / 1,10 s", "100 % / 1,9 % / 1,42 s"]}, {"c": ["30 rad/s, 150 ms", "100 % / 1,7 % / 1,78 s", "100 % / 2,4 % / 1,25 s"]}]}, "read": "Servo yavaşlayınca ayarlı sabit kazanç uzanmaların dörtte birinde başarısız olur ve %14’e kadar aşar. Görsel-Tekil 1/e Yöneticisi 2,6 saniyelik öz-tanılamayı tekrarlar, yeni servo gecikmesini (75 ms) öğrenir ve hepsinde başarılı olur. Üstünlüğü hız değil, ayar gerektirmeden güvenli kalmasıdır.", "cmd": "python scripts/run_v5_robustness.py"}, {"id": "D5", "title": "İkinci bir kol: insansı kol", "src": "Makale Tablo 11 · 48 uzanma", "what": "Gövde, omuz, dirsek ve bilek eklemleri olan insansı kol; kameralar omzun üstünde ve arkasında.", "table": {"h": ["Kontrolcü", "Başarı (%95 GA)", "En büyük / ortalama aşma", "Medyan süre"], "r": [{"ours": true, "c": ["① PV-Governor (Önerilen)", "44/48 (80–97 %)", "2,7 % / 0,8 %", "1,37 s"]}, {"c": ["② Oracle 1/e yöneticisi (varyant)", "48/48 (93–100 %)", "21,8 % / 5,6 %", "0,69 s"]}, {"c": ["⑤ Sabit k = 1,5 (ilk kolda ayarlı)", "48/48 (93–100 %)", "3,6 % / 1,7 %", "1,36 s"]}]}, "read": "① yine en az aşan modeldir. Dört başarısızlığın hepsi hedefe 6–7,5 mm kala biten yavaş yaklaşmalardır; ikisinde dirsek eklem sınırına dayanmıştır.", "cmd": "python scripts/run_v5_robustness.py"}, {"id": "D6", "title": "Göz sürekli bakmazsa (kesintili bakış)", "src": "Makale Tablo 12 · 24 uzanma", "what": "Kameralar her 0,62 saniyenin 0,34 saniyesinde kördür (insan gözünün sıçraması gibi).", "table": {"h": ["Kontrolcü", "60 ms", "150 ms"], "r": [{"ours": true, "c": ["① Görsel-Tekil 1/e Yöneticisi + ileri model (önerilen model)", "92 % / 3,1 % / 2,57 s", "75 % / 0,9 % / 2,85 s"]}, {"c": ["Görsel-Tekil 1/e Yöneticisi, yalnız son komutu tutar", "96 % / 32,1 % / 2,11 s", "92 % / 9,1 % / 2,59 s"]}, {"c": ["② Oracle 1/e yöneticisi (varyant)", "100 % / 68,9 % / 5,85 s", "100 % / 20,4 % / 1,90 s"]}, {"c": ["⑤ Sabit k = 1,5", "75 % / 20,5 % / 4,97 s", "79 % / 20,3 % / 5,16 s"]}]}, "read": "Görüş kesilince ② %69’a kadar aşar. ① kör anlarda kendi gönderdiği komutlardan elin nereye gittiğini tahmin eder (ileri model) ve %3,1’in altında kalır. Bedeli 150 ms’de başarının %75’e düşmesidir.", "cmd": "python scripts/run_v5_robustness.py"}, {"id": "D7", "title": "Tek göz", "src": "Makale §8.7 · 12 hedef, 60 ms", "what": "Tek kamerada derinlik, el ile hedefin görünen boy oranından okunur (r₀).", "table": {"h": ["r₀ hatası", "Başarı", "Medyan son hata", "En büyük aşma"], "r": [{"ours": true, "c": ["0 %", "100 %", "0,4 mm", "2,1 %"]}, {"c": ["5 %", "0 %", "46 mm", "79 %"]}, {"c": ["10 %", "0 %", "88 mm", "151 %"]}, {"c": ["28 %", "0 %", "211 mm", "358 %"]}]}, "read": "Boy oranı doğruysa tek göz de yeter. %5 yanlışsa model güvenle ama yanlış derinliğe gider: 1/e kuralı gecikmeden doğan aşmaya karşı korur, yanlış ölçen bir algılayıcıya karşı korumaz.", "cmd": "reports/v6_mono_size_prior.jsonl"}, {"id": "D8", "title": "Gecikme yanlış ölçülürse", "src": "Makale §8.8 · 24 uzanma", "what": "Zaman damgası gecikmeyi gerçeğin yarısı kadar bildirir.", "table": {"h": ["Gecikme", "Başarı", "En büyük aşma", "Medyan süre"], "r": [{"c": ["30 ms", "100 %", "3,9 %", "0,94 s"]}, {"c": ["60 ms", "100 %", "3,7 %", "1,02 s"]}, {"c": ["100 ms", "100 %", "3,3 %", "1,17 s"]}, {"c": ["150 ms", "100 %", "3,0 %", "1,36 s"]}, {"c": ["200 ms", "100 %", "2,5 %", "1,52 s"]}]}, "read": "Gecikme yarım bildirilse bile hiçbir uzanma başarısız olmaz ve aşma %4’ün altında kalır, çünkü kazanç 2 değil yalnız 1,14–1,53 kat artar.", "cmd": "python scripts/run_v5.py"}, {"id": "D9", "title": "Eklem sensörü olmadan: bak, darbe ver, frenle", "src": "Makale Tablo 13 · 12 hedef", "what": "Motor yalnız hız komutu alır, eklem açısı hiç okunmaz; durunca fren tutar. Hücre: 5 mm içinde biten uzanma payı / en büyük aşma.", "table": {"h": ["Motor, gecikme", "Bak–darbe–fren (önerilen model)", "Sürüklenme öğrenmeden", "Sürekli yasa"], "r": [{"c": ["Güçlü motor, 60 ms", "83 % / 9,2 %", "0 % / 32,9 %", "0 % / 60,7 %"]}, {"c": ["Güçlü motor, 150 ms", "92 % / 7,6 %", "0 % / 33,2 %", "0 % / 112,7 %"]}, {"c": ["Zayıf motor, 60 ms", "58 % / 42,6 %", "0 % / 103,3 %", "0 % / 211,3 %"]}, {"c": ["Zayıf motor, 150 ms", "58 % / 42,9 %", "0 % / 103,1 %", "0 % / 365,4 %"]}]}, "read": "Güçlü motorla eklem sensörü olmadan uzanmaların %83–92’si 5 mm’de biter. Sürüklenmeyi öğrenmek şarttır; zayıf motorda başarı %58’e düşer.", "cmd": "python scripts/run_v6_encoderless.py"}, {"id": "D10", "title": "Rastgele çalışma hacmi (bağımsız test)", "src": "Makale Tablo 14 · tarayıcıdaki insansı kol · 1728 + 576 uzanma", "what": "Kolun erişim hacmi dört kabuğa bölünür (Z1 yakın, Z2 orta, Z3 sınır, Z4 erişilemez). Her hedef dört kontrolcüyle, aynı gürültüyle denenir. Hücre: başarı / en büyük aşma / medyan süre.", "table": {"h": ["Koşul", "①", "②", "④", "③"], "r": [{"c": ["İki göz, 60 ms", "88 % / 5,3 % / 2,50 s", "100 % / 1,6 % / 0,81 s", "100 % / 11,5 % / 0,80 s", "44 % / 10,8 % / 0,59 s"]}, {"c": ["İki göz, 150 ms", "97 % / 3,2 % / 2,02 s", "100 % / 1,5 % / 1,06 s", "6 % / 66,3 % / —", "3 % / 65,8 % / —"]}, {"c": ["Tek göz, 60 ms", "91 % / 8,4 % / 2,37 s", "99 % / 97,0 % / 0,92 s", "99 % / 83,9 % / 0,85 s", "31 % / 81,6 % / 0,76 s"]}, {"c": ["Tek göz, 150 ms", "99 % / 3,7 % / 2,02 s", "100 % / 114,3 % / 1,21 s", "0 % / 125,9 % / —", "0 % / 124,9 % / —"]}]}, "read": "İki gözle ② daha hızlı ve güvenilirdir. Tek gözde metrik yöntemler %84–126 aşarken ① %8,4’ün altında kalır. Erişilemez hedeflerde ① kolu tam gerip tekilliğe sokmadan durur (uzanmaların %94–100’ünde); diğerleri hiç durmaz.", "run": "w60", "cmd": ""}, {"id": "D11", "title": "Kamera hızı (fps) artarsa ulaşma kalitesi artar mı?", "src": "Yeni deney · reports/v8_framerate.md · 480 uzanma", "what": "Altı eksenli kol, 12 hedef × 2 tohum; kamera ve kontrol hızı 15, 30, 60, 100, 200 fps; görsel gecikme 60 ve 150 ms. Her hızda öz-tanılama yeniden yapılır.", "chart": "fps_os", "table": {"h": ["fps", "Öğrenilen servo gecikmesi L", "k (1/s), 60 / 150 ms", "Başarı, 60 / 150 ms", "En büyük aşma, 60 / 150 ms", "Medyan süre, 60 / 150 ms"], "r": [{"c": ["15", "0 ms", "1,13 / 0,88", "79 % / 50 %", "31,9 % / 34,0 %", "2,73 / 2,13 s"]}, {"c": ["30", "10 ms", "1,81 / 1,25", "100 % / 100 %", "6,6 % / 6,1 %", "1,00 / 1,32 s"]}, {"c": ["60", "25 ms", "2,43 / 1,52", "100 % / 100 %", "7,0 % / 6,6 %", "0,88 / 0,97 s"]}, {"c": ["100", "50 ms", "2,45 / 1,53", "100 % / 96 %", "2,6 % / 0,8 %", "1,38 / 2,18 s"]}, {"c": ["200", "50 ms", "2,83 / 1,67", "100 % / 100 %", "3,6 % / 2,6 %", "0,72 / 1,04 s"]}]}, "read": "Evet, ama bir noktaya kadar. 15 fps’de bir kare 67 ms sürer; robot 50 ms’lik kendi servo gecikmesini göremez, kazancı fazla seçer ve %32–34 aşar. 30 fps’den itibaren bütün uzanmalar başarılıdır. En az aşma, servo gecikmesinin doğru öğrenildiği 100–200 fps’dedir. 100’den 200 fps’e çıkmak az şey değiştirir, çünkü etkin gecikmenin büyük kısmı görüntü gecikmesi ve servo gecikmesidir; bunlar kamera hızıyla küçülmez.", "cmd": "python scripts/run_v8_framerate.py"}], "story": {"title": "Bu projenin amacı — 8 kısa bölümde", "prev": "Önceki", "next": "Sonraki", "replay": "Animasyonu yeniden oynat", "try_btn": "PV-Governor modelini simülasyonda dene", "fog_a": "Geç gördüğü hâlde hızlı giden sürücü", "fog_b": "Gecikmeye göre yavaşlayan sürücü (1/e kuralı)", "obstacle": "engel", "seen": "sürücünün gördüğü (geç)", "crash": "ÇARPTI", "lane_a": "Gecikmeyi hesaba katmayan kontrolcü (kδ = 1,2)", "lane_b": "PV-Governor (Önerilen), kδ = 1/e", "target": "hedef", "ghost": "kameranın gördüğü (gecikmeli)", "over": "HEDEF AŞILDI", "deff_title": "Etkin gecikme: dört parça üst üste eklenir (60 ms görsel gecikme)", "deff_parts": [["görüntü gecikmesi δ_obs", 60, "#2f5fa7"], ["servo gecikmesi L", 50, "#0f766e"], ["8 kare ortalama", 35, "#7c3aed"], ["yarım kare", 5, "#c2410c"]], "ch": [{"short": "Sorun", "title": "Sorun: robot dünyayı biraz geç görür", "html": "<p class=\"big\">Bir robot kolunu <b>yalnızca iki kameranın gördüğüne bakarak</b> bir hedefe götürmek istiyoruz. Zorluk şu: kamera görüntüsü robota her zaman <b>biraz geç</b> ulaşır (0,03–0,2 saniye).</p><p><b>Sisli yol benzetmesi.</b> Sisli bir yolda ancak birkaç saniye önceki görüntüyü görebildiğinizi düşünün. Önünüzdeki engele ne kadar yaklaştığınızı <b>geç</b> öğrenirsiniz. Aşağıdaki animasyonda iki sürücü aynı anda yola çıkıyor. Soluk mavi araba, sürücünün o an gördüğü (geç) konumdur.</p><canvas class=\"fog\" width=\"1500\" height=\"420\"></canvas><ol class=\"qw-steps\"><li><b>1. sürücü</b> geç gördüğünü hesaba katmaz. Gördüğü görüntüde engel hâlâ uzak olduğu için hızlı gider; görüntü yetiştiğinde artık engelin üstündedir: <b>çarpar</b>.</li><li><b>2. sürücü</b> görüşü ne kadar gecikmeliyse o kadar yavaş yaklaşır. Engele, çarpmadan ve mümkün olan en kısa sürede varır.</li></ol><p>Robot kolunda “çarpmak”, eli <b>hedefin ötesine geçirmek</b> demektir: bardağı devirmek, bir parçaya ya da bir insana çarpmak. Bu projenin amacı, robota 2. sürücünün davranışını <b>tam bir sayıyla</b> kazandırmaktır.</p>"}, {"short": "1/e kuralı", "title": "Kural: kazanç × gecikme = 1/e", "html": "<p class=\"big\">Kalan mesafeyi her saniye belli bir oranda kapatırız. Bu orana <b>kazanç k</b> denir. Kural: <b>k = (1/e) / δ</b>. Burada δ gecikme, e = 2,718… (Euler sayısı), 1/e ≈ 0,37.</p><p>Gecikme iki katına çıkarsa kazanç yarıya iner, robot yarı hızla yaklaşır. Örnek: δ = 0,15 s ise k = 0,37 / 0,15 ≈ 2,45; yani her saniye kalan mesafenin yaklaşık 2,45 katı hızla yaklaşılır ve mesafe küçüldükçe hız da küçülür.</p><canvas class=\"qw-cv\" width=\"1500\" height=\"560\" data-chart=\"ett\"></canvas><div class=\"leg\" data-leg=\"ett\"></div><div class=\"qw-read\"><b>Grafik adım adım nasıl okunur?</b><ol><li>Yatay eksen zamandır, gecikme cinsinden: “2” iki gecikme süresi demektir.</li><li>Dikey eksen kalan mesafedir: 1 başlangıç, 0 hedef. <b>0’ın altına inen çizgi, elin hedefi geçtiği</b> anlamına gelir.</li><li><b>1 numaralı yeşil çizgi</b> (kδ = 0,2) hiç 0’ın altına inmez ama 12 gecikme süresinde bile hedefe varamaz: güvenli ama çok yavaş.</li><li><b>2 numaralı kalın turuncu çizgi</b> (kδ = 1/e) 0’ın altına inmeyen çizgilerin <b>en hızlısıdır</b>. Görsel-Tekil 1/e Yöneticisi tam bu değeri kullanır.</li><li><b>3 numaralı mavi kesikli çizgi</b> (kδ = 0,6) sınırın biraz üstündedir: 2 civarında 0’ın biraz altına iner (el hedefi az geçer), sonra geri gelir.</li><li><b>4 numaralı gri çizgi</b> (kδ = 1,2) sınırın üç katıdır: −0,7’ye kadar iner, yukarı-aşağı salınır. El hedefi delip tekrar tekrar geçer.</li></ol></div><p class=\"note\">Bu sınır 1950’lerden beri bilinir. Yeni olan, robotun bu sınırı yalnız kendi ölçtüğü bilgiden hesaplaması ve gerçek, saniyede 100 kare alan bir döngüde de kesin sınırın %1,2 içinde kalmasıdır.</p>"}, {"short": "Önerilen model", "title": "PV-Governor (Önerilen): yalnız gördüğünü kullanır", "html": "<p class=\"big\">Robotlar çoğu zaman simülatörden dört bilgiyi “bedava” alır: eklem açıları, kolun tam geometrisi, santimetre cinsinden mesafe ve gerçek gecikme. <b>Görsel-Tekil 1/e Yöneticisi bunların hiçbirini kullanmaz.</b></p><div class=\"qw-grid4\"><div class=\"step\"><span class=\"ic\">👀</span><b>1. Görür</b>İki kameradan yalnız el ve hedefin piksel konumu. Eklem açısı yok, cetvel yok.</div><div class=\"step\"><span class=\"ic\">🤚</span><b>2. Kendini tanır</b>Bir kez, 2,6 saniye boyunca her eklemini biraz oynatır ve görüntünün nasıl değiştiğini izler (öz-tanılama). Böylece hangi eklemin eli hangi yöne götürdüğünü ve kendi motorunun ne kadar geç tepki verdiğini öğrenir.</div><div class=\"step\"><span class=\"ic\">⏱️</span><b>3. Gecikmeyi ölçer</b>Her görüntünün zaman damgasından ne kadar eski olduğunu hesaplar.</div><div class=\"step\"><span class=\"ic\">🎯</span><b>4. Yaklaşır</b>Hızını k = (1/e) / δ<sub>eff</sub> kuralıyla seçer ve hedefe geçmeden varır.</div></div><p>Animasyonda üstte gecikmeyi hesaba katmayan bir kontrolcü (1), altta Görsel-Tekil 1/e Yöneticisi (2) aynı hedefe uzanıyor. Soluk mavi daire kameranın o an gördüğü, gecikmeli el konumudur.</p><canvas class=\"lanes\" width=\"1500\" height=\"460\"></canvas>"}, {"short": "Etkin gecikme", "title": "Neden dört parçalı gecikme?", "html": "<p class=\"big\">Kolun “geç kalması” tek bir kaynaktan gelmez. Dört parçanın hepsi toplanmazsa kazanç olması gerekenden büyük çıkar ve el hedefi deler.</p><canvas class=\"deff\" width=\"1500\" height=\"260\"></canvas><ol class=\"qw-steps\"><li><b>1. Görüntü gecikmesi δ<sub>obs</sub></b>: görüntünün çekilmesiyle robota ulaşması arasındaki süre; zaman damgasından ölçülür.</li><li><b>2. Servo gecikmesi L</b>: motora komut verildikten sonra kolun gerçekten hareket etmesine kadar geçen süre; öz-tanılamada öğrenilir.</li><li><b>3. Ortalama gecikmesi</b>: titreşimi azaltmak için son 8 görüntünün ortalaması alınır; ortalama, ortadaki görüntü kadar eskidir.</li><li><b>4. Yarım kare</b>: saniyede 100 kare alınırken bir kare 10 ms sürer; ortalamada yarısı kadar geç kalınır.</li></ol><p class=\"note\">Sadece 1. parçayı kullanan bir yönetici (makaledeki ayrıcalıklı bilgili referans) bu yüzden 30 ms’de hedefi %18,6 aşar; dört parçayı toplayan Görsel-Tekil 1/e Yöneticisi %3,5’in altında kalır.</p>"}, {"short": "Diğer yöntemler", "title": "Bilinen yöntemlerle karşılaştırma", "html": "<div class=\"qw-tw\"><table class=\"qw-t\"><tr><th>No</th><th>Yöntem</th><th>Ne bilir?</th><th>Robot tekniğinde yeri</th></tr><tr class=\"ours\"><td>①</td><td><b>PV-Governor (Önerilen)</b></td><td>Yalnız piksel ve zaman damgası</td><td>Bu çalışmanın katkısı</td></tr><tr><td>②</td><td>Oracle 1/e yöneticisi (varyant)</td><td>Gerçek gecikme, gerçek mesafe, kolun tam geometrisi</td><td>Aynı 1/e sınırını bilinen biçimde uygular; bilgileri bedava alsaydık ne olurdu sorusunu cevaplar</td></tr><tr><td>③</td><td>PID (literatür)</td><td>Gerçek mesafe; kazançlar 30 ms’de ayarlanıp bırakılmış</td><td>Endüstride en yaygın kontrolcü</td></tr><tr><td>④</td><td>Sabit kazanç P (literatür)</td><td>Gerçek mesafe; tek kazanç, 30 ms’de ayarlı</td><td>Görsel servonun klasik yasası</td></tr><tr><td>⑤</td><td>Sabit kazanç P, yeniden ayarlı (literatür)</td><td>Gerçek mesafe; bu kol için en iyi kazanç k = 1,5</td><td>Uzman ayarı yapılmış klasik yöntem: en güçlü klasik taban çizgisi</td></tr></table></div><canvas class=\"qw-cv\" width=\"1500\" height=\"560\" data-chart=\"os_delay\"></canvas><div class=\"leg\" data-leg=\"os_delay\"></div><div class=\"qw-read\"><b>Grafik adım adım</b><ol><li>Yatay eksen görsel gecikme, dikey eksen en büyük aşmadır (logaritmik: her çizgi aralığı yaklaşık 2–2,5 kat).</li><li>① turuncu kalın çizgi bütün gecikmelerde en alttadır: %0,6–3,5.</li><li>③ ve ④ (gri ve yeşil kesikli) neredeyse üst üstedir; 100 ms’den sonra %135–251’e fırlar.</li><li>② lacivert çizgi gecikme büyüdükçe iyileşir ama her noktada ①’in üstündedir.</li><li>⑤ mor kesikli çizgi %5–6 civarında düz kalır.</li></ol></div><canvas class=\"qw-cv\" width=\"1500\" height=\"560\" data-chart=\"succ_delay\"></canvas><div class=\"leg\" data-leg=\"succ_delay\"></div><p class=\"note\">İkinci grafik başarıyı (hedefe 5 mm içinde yerleşme) gösterir: ③ ve ④ 100 ms’de %17’ye, 150 ms’de %0’a düşer.</p>"}, {"short": "Başarı durumu", "title": "Gerçekten işe yarıyor mu?", "html": "<p class=\"big\"><b>Kısa cevap:</b> simülasyonda evet; ama her konuda en iyisi değil ve henüz gerçek robotta denenmedi.</p><div class=\"qw-cols\"><div><h4>✅ Kazandığı yerler</h4><ul><li>30–200 ms gecikmede 120 uzanmanın 118’inde hedefe 5 mm içinde yerleşti; en fazla %3,5 aştı.</li><li>Robotun motoru değişince kendini yeniden ayarladı; ayarlı klasik yöntem uzanmaların dörtte birini kaçırdı.</li><li>Göz kesintili bakınca bile %3,1’in altında kaldı; referans %69 aştı.</li><li>Ulaşılamayan hedefte kolu tekilliğe zorlamadan durdu.</li><li>Kuram, parçalar çıkarılınca ne kadar aşacağını önceden söyledi (%12 ve %47 öngörü, %12 ve %42 ölçüm).</li></ul></div><div><h4>⚠️ Kaybettiği yerler</h4><ul><li><b>Yavaş:</b> 60–200 ms’de 1,9–3,1 kat uzun sürer. Asıl neden derinlik algısıdır (iki kamera arası 6,5 cm).</li><li>Uzmanca yeniden ayarlanmış klasik yöntem, robot değişmedikçe eşit güvenilir ve daha hızlıdır.</li><li>Tek gözde boy oranı %5 yanlışsa yanlış derinliğe gider.</li><li>Eklem sınırına dayanınca öğrendiği model bozulur.</li><li>Bütün sonuçlar simülasyondur.</li></ul></div></div><p><button class=\"go\" data-hub=\"1\">📊 Makaledeki bütün deneyleri gör ve tarayıcıda çalıştır</button></p>"}, {"short": "Kamera hızı", "title": "Soru: kamera daha hızlı olursa (fps artarsa) ulaşma da iyileşir mi?", "html": "<p class=\"big\"><b>Cevap: evet, ama bir noktaya kadar.</b> Bunu ölçmek için 480 uzanmalık yeni bir deney yaptık: 15, 30, 60, 100 ve 200 fps; 60 ve 150 ms görsel gecikme.</p><canvas class=\"qw-cv\" width=\"1500\" height=\"560\" data-chart=\"fps_os\"></canvas><div class=\"leg\" data-leg=\"fps_os\"></div><div class=\"qw-read\"><b>Grafik adım adım</b><ol><li>Yatay eksen kamera hızı (saniyedeki kare), dikey eksen en büyük aşmadır.</li><li><b>15 fps:</b> iki çizgi de %32–34’tedir. Bir kare 67 ms sürer; robot 50 ms’lik kendi motor gecikmesini göremez, kazancı fazla seçer ve hedefi geçer.</li><li><b>30–60 fps:</b> aşma %6–7’ye iner, bütün uzanmalar başarılıdır. Motor gecikmesi hâlâ olduğundan küçük öğrenilir (10–25 ms).</li><li><b>100–200 fps:</b> motor gecikmesi doğru öğrenilir (50 ms) ve aşma %0,8–3,6’ya iner.</li><li><b>100 → 200 fps</b> az şey değiştirir: etkin gecikmenin %85–95’i görüntü gecikmesi ve motor gecikmesidir, bunlar kamera hızıyla küçülmez.</li></ol></div><canvas class=\"qw-cv\" width=\"1500\" height=\"560\" data-chart=\"fps_succ\"></canvas><div class=\"leg\" data-leg=\"fps_succ\"></div><p class=\"note\"><b>Pratik kural:</b> kamera, motor gecikmesini en az iki kareyle görebilecek hızda olmalı (50 ms için en az 40 fps; 100 fps rahattır). Bundan sonra görüntüyü daha hızlı aktarmak ve işlemek, kamerayı hızlandırmaktan daha çok işe yarar. Hareket süresi kamera hızıyla düzenli değişmez (0,7–2,2 s), çünkü asıl sınırlayıcı derinlik algısıdır.</p>"}, {"short": "Simülasyon", "title": "Bu sayfa ne işe yarar, nasıl kullanılır?", "html": "<p class=\"big\">Bu sayfa, kurulum gerektirmeden tarayıcıda çalışan bir robot laboratuvarıdır. Kolu, iki kamerayı ve modelleri yan yana görürsünüz.</p><figure class=\"qw-shot\"><img src=\"shots/sim_overview.png\" alt=\"Sayfanın genel görünüşü\" loading=\"lazy\" onerror=\"this.parentNode.style.display='none'\"><figcaption>Sayfanın genel görünüşü</figcaption></figure><figure class=\"qw-shot\"><img src=\"shots/sim_eyes_scene.png\" alt=\"Göz pencereleri ve 3B sahne\" loading=\"lazy\" onerror=\"this.parentNode.style.display='none'\"><figcaption>Göz pencereleri ve 3B sahne</figcaption></figure><figure class=\"qw-shot\"><img src=\"shots/sim_hub.png\" alt=\"Makale deneyleri penceresi\" loading=\"lazy\" onerror=\"this.parentNode.style.display='none'\"><figcaption>Makale deneyleri penceresi</figcaption></figure><ol class=\"qw-steps\"><li><b>Göz pencereleri:</b> iki kameranın gördüğü görüntü. El ve hedefin pikselleri buradadır; Görsel-Tekil 1/e Yöneticisi yalnız bunu kullanır.</li><li><b>3B sahne:</b> kol, hedef, kameralar. Kesikli renkli kollar diğer modellerin aynı hedefe uzanışıdır (hayalet ikizler).</li><li><b>İkiz modeller çubuğu:</b> ★ PV-Governor (Önerilen) her zaman seçilidir. Bir model adına tıklayınca kısa açıklaması açılır.</li><li><b>▶ Simülasyonu Başlat:</b> kol hedefe uzanır. Sekme 4’ten gecikmeyi büyütüp tekrar deneyin: algısal yönetici gecikmeyle orantılı yavaşlar ama hedefi geçmez.</li><li><b>📊 Makale deneyleri:</b> makaledeki bütün deneylerin tabloları, numaralı grafikleri ve tarayıcıda toplu çalıştırma.</li><li><b>⇱ Kontrol döngüsü diyagramı:</b> modelin içindeki hesap adımlarını 3B sahnenin yanında canlı gösterir.</li></ol>"}]}};
+  const L = {"groups": {"this": "Önerilen Model: PV-Governor", "var": "Varyantlar ve Ablasyonlar", "lit": "Mevcut Yöntemler (Baselines)"}, "short_tag": {"this": "ÖNERİLEN", "var": "VARYANT", "lit": "LİTERATÜR"}, "names": {"pvg": ["PV-Governor", "PV-Governor — iki fazlı özduyumsal–görsel 1/e yöneticisi (Önerilen)"], "pg": ["Görsel-Tekil 1/e", "Görsel-Tekil 1/e Yöneticisi (Ablasyon)"], "governor": ["Oracle 1/e", "Oracle 1/e Yöneticisi (Varyant)"], "hlsl": ["HLSL", "HLSL (Varyant)"], "hdap": ["HDA", "HDA (Varyant)"], "bio": ["Biyo-Pulse", "Biyo-Pulse (Varyant)"], "pid": ["PID", "PID (Baseline)"], "lqr": ["LQR", "LQR (Baseline)"], "fixed": ["Sabit (P)", "Sabit Kazanç P (Baseline)"]}, "colors": ["#c2410c", "#1e3a8a", "#6b7280", "#0f766e", "#7c3aed"], "delay_note": "<div style=\"font-size:11.5px;color:#6b6258\">Bu tarama tarayıcıdaki insansı kolda çalışır. Gri “makale” değerleri makalenin Tablo 7’sindan, yani <b>altı eksenli kol</b> üzerindeki Python deneyinden gelir: kol farklı olduğu için sayıların aynı olması beklenmez; karşılaştırılan <b>eğilimdir</b> (gecikme büyüdükçe kim aşıyor, kim güvenli kalıyor).</div>", "strip": {"show": "Kartı göster", "stop": "■ Durdur", "next": "sırada:", "label": {"delay": "Gecikme taraması", "w60": "Çalışma hacmi, set A", "w150m": "Çalışma hacmi, set B", "full": "Çalışma hacmi, tam protokol"}}, "charts": {"ett": {"xlab": "Zaman, gecikme cinsinden (t/δ)", "ylab": "Kalan mesafe e(t)/e₀", "xticks": [0, 2, 4, 6, 8, 10, 12], "yticks": [-0.8, -0.4, 0, 0.4, 0.8, 1], "ymin": -0.85, "ymax": 1.05, "zero": true, "xmin": 0, "xmax": 12, "series": [{"kd": 0.2, "color": "#0f766e", "tag": "kδ = 0,2", "label": "kδ = 0,2 — küçük kazanç: hedefi geçmez ama çok yavaş yaklaşır", "pts": [], "lx": 6.0, "dy": -26}, {"kd": 0.36787944117144233, "color": "#c2410c", "tag": "kδ = 1/e", "label": "kδ = 1/e ≈ 0,37 — hedefi geçmeden yaklaşmanın en hızlısı (Görsel-Tekil 1/e Yöneticisi bu değeri seçer)", "pts": [], "w": 7, "lx": 2.4, "dy": -24}, {"kd": 0.6, "color": "#2f5fa7", "tag": "kδ = 0,6", "label": "kδ = 0,6 — sınırın biraz üstü: el hedefi az geçer, sonra geri gelir", "pts": [], "dash": [14, 8], "dy": 26, "lx": 3.0}, {"kd": 1.2, "color": "#6b7280", "tag": "kδ = 1,2", "label": "kδ = 1,2 — sınırın üç katı: el hedefi delip salınır", "pts": [], "lx": 1.8, "dy": 30}]}, "os_delay": {"xlab": "Görsel gecikme (ms)", "ylab": "En büyük aşma (%), logaritmik", "logy": true, "ymin": 0.4, "ymax": 400, "yticks": [0.5, 1, 2, 5, 10, 20, 50, 100, 200], "xticks": [30, 60, 100, 150, 200], "markers": true, "xmin": 30, "xmax": 200, "series": [{"label": "① PV-Governor (Önerilen)", "tag": "", "color": "#c2410c", "pts": [[30, 3.5], [60, 2.8], [100, 2.0], [150, 0.9], [200, 0.6]], "dy": 0, "w": 7}, {"label": "② Oracle 1/e yöneticisi (varyant)", "tag": "", "color": "#1e3a8a", "pts": [[30, 18.6], [60, 9.9], [100, 5.3], [150, 3.7], [200, 3.0]], "dy": 0}, {"label": "③ PID, 30 ms’de ayarlı (literatür)", "tag": "", "color": "#6b7280", "pts": [[30, 29.7], [60, 53.3], [100, 134.8], [150, 211.1], [200, 250.7]], "dy": -14}, {"label": "④ Sabit kazanç P, 30 ms’de ayarlı (literatür)", "tag": "", "color": "#0f766e", "pts": [[30, 29.7], [60, 53.7], [100, 135.0], [150, 212.5], [200, 251.1]], "dy": 18, "dash": [14, 8]}, {"label": "⑤ Sabit kazanç P, bu kol için yeniden ayarlı k = 1,5 (literatür)", "tag": "", "color": "#7c3aed", "pts": [[30, 4.6], [60, 4.9], [100, 5.2], [150, 5.6], [200, 6.0]], "dy": -10, "dash": [6, 6]}]}, "succ_delay": {"xlab": "Görsel gecikme (ms)", "ylab": "Başarı (%)", "ymin": 0, "ymax": 105, "yticks": [0, 20, 40, 60, 80, 100], "xticks": [30, 60, 100, 150, 200], "markers": true, "xmin": 30, "xmax": 200, "series": [{"label": "① PV-Governor (Önerilen)", "tag": "", "color": "#c2410c", "pts": [[30, 100], [60, 100], [100, 100], [150, 100], [200, 92]], "dy": 0, "w": 7}, {"label": "② Oracle 1/e yöneticisi (varyant)", "tag": "", "color": "#1e3a8a", "pts": [[30, 92], [60, 100], [100, 100], [150, 100], [200, 100]], "dy": -14}, {"label": "③ PID, 30 ms’de ayarlı (literatür)", "tag": "", "color": "#6b7280", "pts": [[30, 83], [60, 58], [100, 17], [150, 0], [200, 0]], "dy": -12}, {"label": "④ Sabit kazanç P, 30 ms’de ayarlı (literatür)", "tag": "", "color": "#0f766e", "pts": [[30, 83], [60, 67], [100, 17], [150, 0], [200, 0]], "dy": 16, "dash": [14, 8]}, {"label": "⑤ Sabit kazanç P, bu kol için yeniden ayarlı k = 1,5 (literatür)", "tag": "", "color": "#7c3aed", "pts": [[30, 100], [60, 100], [100, 100], [150, 100], [200, 100]], "dy": 20, "dash": [6, 6]}]}, "fps_os": {"xlab": "Kamera hızı (kare/saniye, fps)", "ylab": "En büyük aşma (%)", "ymin": 0, "ymax": 36, "yticks": [0, 5, 10, 15, 20, 25, 30, 35], "xticks": [0, 1, 2, 3, 4], "xtl": ["15", "30", "60", "100", "200"], "markers": true, "xmin": 0, "xmax": 4, "series": [{"label": "PV-Governor (Önerilen), 60 ms görsel gecikme", "tag": "60 ms", "color": "#c2410c", "pts": [[0, 31.9], [1, 6.6], [2, 7.0], [3, 2.6], [4, 3.6]], "dy": 0, "w": 7}, {"label": "PV-Governor (Önerilen), 150 ms görsel gecikme", "tag": "150 ms", "color": "#1e3a8a", "pts": [[0, 34.0], [1, 6.1], [2, 6.6], [3, 0.8], [4, 2.6]], "dy": 18, "dash": [14, 8]}]}, "fps_succ": {"xlab": "Kamera hızı (kare/saniye, fps)", "ylab": "Başarı (%)", "ymin": 0, "ymax": 105, "yticks": [0, 20, 40, 60, 80, 100], "xticks": [0, 1, 2, 3, 4], "xtl": ["15", "30", "60", "100", "200"], "markers": true, "xmin": 0, "xmax": 4, "series": [{"label": "PV-Governor (Önerilen), 60 ms görsel gecikme", "tag": "60 ms", "color": "#c2410c", "pts": [[0, 79], [1, 100], [2, 100], [3, 100], [4, 100]], "dy": 0, "w": 7}, {"label": "PV-Governor (Önerilen), 150 ms görsel gecikme", "tag": "150 ms", "color": "#1e3a8a", "pts": [[0, 50], [1, 100], [2, 100], [3, 96], [4, 100]], "dy": 18, "dash": [14, 8]}]}, "fps_k": {"xlab": "Kamera hızı (kare/saniye, fps)", "ylab": "Seçilen kazanç k (1/s)", "ymin": 0, "ymax": 3.2, "yticks": [0, 0.5, 1, 1.5, 2, 2.5, 3], "xticks": [0, 1, 2, 3, 4], "xtl": ["15", "30", "60", "100", "200"], "markers": true, "xmin": 0, "xmax": 4, "series": [{"label": "PV-Governor (Önerilen), 60 ms görsel gecikme", "tag": "60 ms", "color": "#c2410c", "pts": [[0, 1.13], [1, 1.81], [2, 2.43], [3, 2.45], [4, 2.83]], "dy": 0, "w": 7}, {"label": "PV-Governor (Önerilen), 150 ms görsel gecikme", "tag": "150 ms", "color": "#1e3a8a", "pts": [[0, 0.88], [1, 1.25], [2, 1.52], [3, 1.53], [4, 1.67]], "dy": 18, "dash": [14, 8]}]}, "pred_obs": {"xlab": "Deney (Tablo 9)", "ylab": "En büyük aşma (%)", "ymin": 0, "ymax": 50, "yticks": [0, 10, 20, 30, 40, 50], "xticks": [0, 1, 2, 3, 4, 5, 6], "xtl": ["GT 60", "GT 150", "Y 30", "Y 60", "Y 100", "Y 150", "Y 200"], "xmin": -0.5, "xmax": 6.5, "series": [{"label": "Kuramın önceden söylediği (simülatörden hiçbir sayı ayarlanmadan)", "tag": "öngörü", "color": "#1e3a8a", "pts": [[0, 12.2], [1, 46.7], [2, 0.5], [3, 1.9], [4, 4.1], [5, 6.5], [6, 8.5]], "dy": 0, "noline": true, "dx": -9}, {"label": "Simülatörde ölçülen", "tag": "ölçüm", "color": "#c2410c", "pts": [[0, 11.6], [1, 41.9], [2, 3.9], [3, 3.7], [4, 3.3], [5, 3.0], [6, 2.5]], "dy": 22, "noline": true, "dx": 9}]}}, "hub": {"title": "📊 Makale deneyleri — hepsi tek yerde", "lead": "Makalede raporladığımız <b>bütün karşılaştırmalar</b> aşağıda. Her deneyde: ne sınandığı, sonuç tablosu, numaralı çizgili bir grafik ve nasıl okunacağı var. Çizgilerin <b>numarası</b> tablodaki numarayla aynıdır: ① her zaman <b>PV-Governor (Önerilen)</b>dir. Tarayıcıda çalıştırılabilen deneylerin altında <b>▶</b> düğmesi vardır; kol 3B sahnede gerçekten hareket eder ve sonuçlar makaledeki değerlerin yanında birikir. Diğer deneyler altı eksenli kolun Python simülasyonundadır; onları üreten komut yazılıdır.", "run_all": "▶ Tarayıcıda çalışanların hepsini sırayla çalıştır", "run_delay": "▶ Gecikme taraması (150 uzanma)", "run_a": "▶ Çalışma hacmi, set A (60)", "run_b": "▶ Çalışma hacmi, set B — tek göz (60)", "run_full": "▶ Tam protokol (2880, animasyonsuz)", "run_hint": "Çalışırken sayfanın üstünde turuncu bir ilerleme şeridi görünür; oradan durdurabilir ya da sonuç kartına gidebilirsiniz.", "read": "Nasıl okunur:", "run_this": "Bu deneyi tarayıcıda çalıştır", "python": "Bu deney Python simülasyonundadır. Komut veya ham veri:", "btn_tip": "Makaledeki bütün deneyleri aç: tablolar, numaralı grafikler ve tarayıcıda toplu çalıştırma", "header_btn": "📊 Makale deneyleri"}, "exps": [{"id": "D1", "title": "Ana karşılaştırma: gecikme büyüdükçe kim güvenli kalıyor?", "src": "Makale Tablo 7 · altı eksenli kol · 12 hedef × 2 tohum", "what": "Aynı 12 hedef beş gecikmede (30–200 ms) beş kontrolcüyle denenir. Hücre: başarı / en büyük aşma / medyan hareket süresi. ① PV-Governor (Önerilen); ② Oracle 1/e yöneticisi (varyant); ③ PID, 30 ms’de ayarlı (literatür); ④ Sabit kazanç P, 30 ms’de ayarlı (literatür); ⑤ Sabit kazanç P, bu kol için yeniden ayarlı k = 1,5 (literatür)", "chart": "os_delay", "table": {"h": ["Gecikme", "①", "②", "③", "④", "⑤"], "r": [{"c": ["30 ms", "100 % / 3,5 % / 1,06 s", "92 % / 18,6 % / 3,71 s", "83 % / 29,7 % / 4,50 s", "83 % / 29,7 % / 4,50 s", "100 % / 4,6 % / 1,53 s"]}, {"c": ["60 ms", "100 % / 2,8 % / 1,30 s", "100 % / 9,9 % / 0,42 s", "58 % / 53,3 % / 4,84 s", "67 % / 53,7 % / 4,81 s", "100 % / 4,9 % / 1,50 s"]}, {"c": ["100 ms", "100 % / 2,0 % / 1,67 s", "100 % / 5,3 % / 0,61 s", "17 % / 134,8 % / —", "17 % / 135,0 % / —", "100 % / 5,2 % / 1,40 s"]}, {"c": ["150 ms", "100 % / 0,9 % / 2,12 s", "100 % / 3,7 % / 0,96 s", "0 % / 211 % / —", "0 % / 213 % / —", "100 % / 5,6 % / 1,31 s"]}, {"c": ["200 ms", "92 % / 0,6 % / 2,40 s", "100 % / 3,0 % / 1,27 s", "0 % / 251 % / —", "0 % / 251 % / —", "100 % / 6,0 % / 1,12 s"]}]}, "read": "Önce ① turuncu kalın çizgiye bakın: her gecikmede %4’ün altında kalır. ③ gri ve ④ yeşil kesikli çizgiler (30 ms’de ayarlanıp bırakılan klasik yöntemler) 100 ms’den sonra %135–251’e çıkar; tablo bu kontrolcülerin o gecikmelerde neredeyse hiç yerleşemediğini gösterir. ② lacivert çizgi (aynı 1/e sınırı, ama gerçek gecikmeyi bedava alıyor) 30 ms’de %18,6 aşar, çünkü servo gecikmesini ve ortalamayı hesaba katmaz. ⑤ mor kesikli çizgi bu kol için yeniden ayarlanmış sabit kazançtır: eşit güvenilir ve 60 ms’den sonra daha hızlıdır. ①’in bedeli süredir: 60–200 ms’de ②’ye göre 1,9–3,1 kat uzun sürer.", "run": "delay", "cmd": "python scripts/run_v5.py"}, {"id": "D2", "title": "Güvenliği ne taşıyor? (ablasyon)", "src": "Makale Tablo 8 · 12 hedef", "what": "Görsel-Tekil 1/e Yöneticisi’ın parçaları tek tek çıkarılır. Hücre: en büyük aşma / medyan süre / başarı.", "table": {"h": ["Değişken", "60 ms", "150 ms"], "r": [{"ours": true, "c": ["① Tam yasa (önerilen model)", "2,8 % / 1,30 s / 100 %", "0,9 % / 2,12 s / 100 %"]}, {"c": ["Ortalama yok (n = 1)", "5,6 % / 1,24 s / 100 %", "5,0 % / 1,99 s / 100 %"]}, {"c": ["Jacobian’ı hareket sırasında güncelle (Broyden)", "33,8 % / 0,84 s / 100 %", "9,5 % / 1,39 s / 92 %"]}, {"c": ["Gecikme terimi çıkarıldı", "11,5 % / 0,88 s / 100 %", "41,9 % / 0,80 s / 100 %"]}, {"c": ["Öğrenilen servo gecikmesi yerine sabit 200 ms", "0,2 % / 2,77 s / 83 %", "0,0 % / 3,24 s / 75 %"]}]}, "read": "Gecikme terimini çıkarmak aşmayı %42’ye çıkarır: güvenliği taşıyan şey odur. Jacobian’ı yolda güncellemek hızlandırır ama güvenliği bozar. Gecikmeyi fazla tahmin etmek hiç aşmaz ama uzanmaların dörtte birini zamanında bitiremez.", "cmd": "python scripts/run_v5.py"}, {"id": "D3", "title": "Kuram sonucu önceden söylüyor mu?", "src": "Makale Tablo 9", "what": "Bir parça çıkarılınca kazancın kaç katına çıktığı formülden hesaplanır ve bundan beklenen aşma, ölçülenle karşılaştırılır. GT: gecikme terimi yok; Y: gecikme yarım bildirildi; sayı: gecikme (ms).", "chart": "pred_obs", "table": {"h": ["Deney", "Kazanç ×", "Öngörü", "Ölçüm"], "r": [{"c": ["Gecikme terimi yok, 60 ms", "1,65", "12,2 %", "11,6 %"]}, {"c": ["Gecikme terimi yok, 150 ms", "2,64", "46,7 %", "41,9 %"]}, {"c": ["Yarım bildirilen gecikme, 30 ms", "1,14", "0,5 %", "3,9 %"]}, {"c": ["Yarım bildirilen gecikme, 60 ms", "1,25", "1,9 %", "3,7 %"]}, {"c": ["Yarım bildirilen gecikme, 100 ms", "1,36", "4,1 %", "3,3 %"]}, {"c": ["Yarım bildirilen gecikme, 150 ms", "1,45", "6,5 %", "3,0 %"]}, {"c": ["Yarım bildirilen gecikme, 200 ms", "1,53", "8,5 %", "2,5 %"]}]}, "read": "Mavi noktalar (1) kuramın, turuncu noktalar (2) simülatörün sayısıdır. İlk iki deneyde iki nokta neredeyse üst üstedir: kuram %12 ve %47 dedi, ölçülen %12 ve %42. Yarım bildirilen gecikmede ölçülen aşma %2,5–3,9’da kalır, çünkü gecikme etkin gecikmenin dört parçasından yalnız biridir.", "cmd": "python scripts/verify_margin_theory.py"}, {"id": "D4", "title": "Robot değişirse ne olur?", "src": "Makale Tablo 10 · 8 hedef", "what": "Eklem servosu yavaşlatılır (10 → 5 rad/s) ya da hızlandırılır (30 rad/s); sabit kazanç yeniden ayarlanmaz. Hücre: başarı / en büyük aşma / medyan süre.", "table": {"h": ["Servo, gecikme", "① önerilen model", "⑤ k = 1.5"], "r": [{"c": ["5 rad/s, 60 ms", "100 % / 6,4 % / 1,84 s", "88 % / 11,5 % / 1,95 s"]}, {"c": ["5 rad/s, 150 ms", "100 % / 3,8 % / 2,62 s", "75 % / 14,4 % / 3,21 s"]}, {"c": ["10 rad/s, 60 ms", "100 % / 1,8 % / 1,67 s", "100 % / 4,9 % / 1,42 s"]}, {"c": ["10 rad/s, 150 ms", "100 % / 0,7 % / 2,43 s", "100 % / 5,6 % / 1,25 s"]}, {"c": ["30 rad/s, 60 ms", "100 % / 2,7 % / 1,10 s", "100 % / 1,9 % / 1,42 s"]}, {"c": ["30 rad/s, 150 ms", "100 % / 1,7 % / 1,78 s", "100 % / 2,4 % / 1,25 s"]}]}, "read": "Servo yavaşlayınca ayarlı sabit kazanç uzanmaların dörtte birinde başarısız olur ve %14’e kadar aşar. Görsel-Tekil 1/e Yöneticisi 2,6 saniyelik öz-tanılamayı tekrarlar, yeni servo gecikmesini (75 ms) öğrenir ve hepsinde başarılı olur. Üstünlüğü hız değil, ayar gerektirmeden güvenli kalmasıdır.", "cmd": "python scripts/run_v5_robustness.py"}, {"id": "D5", "title": "İkinci bir kol: insansı kol", "src": "Makale Tablo 11 · 48 uzanma", "what": "Gövde, omuz, dirsek ve bilek eklemleri olan insansı kol; kameralar omzun üstünde ve arkasında.", "table": {"h": ["Kontrolcü", "Başarı (%95 GA)", "En büyük / ortalama aşma", "Medyan süre"], "r": [{"ours": true, "c": ["① PV-Governor (Önerilen)", "44/48 (80–97 %)", "2,7 % / 0,8 %", "1,37 s"]}, {"c": ["② Oracle 1/e yöneticisi (varyant)", "48/48 (93–100 %)", "21,8 % / 5,6 %", "0,69 s"]}, {"c": ["⑤ Sabit k = 1,5 (ilk kolda ayarlı)", "48/48 (93–100 %)", "3,6 % / 1,7 %", "1,36 s"]}]}, "read": "① yine en az aşan modeldir. Dört başarısızlığın hepsi hedefe 6–7,5 mm kala biten yavaş yaklaşmalardır; ikisinde dirsek eklem sınırına dayanmıştır.", "cmd": "python scripts/run_v5_robustness.py"}, {"id": "D6", "title": "Göz sürekli bakmazsa (kesintili bakış)", "src": "Makale Tablo 12 · 24 uzanma", "what": "Kameralar her 0,62 saniyenin 0,34 saniyesinde kördür (insan gözünün sıçraması gibi).", "table": {"h": ["Kontrolcü", "60 ms", "150 ms"], "r": [{"ours": true, "c": ["① Görsel-Tekil 1/e Yöneticisi + ileri model (önerilen model)", "92 % / 3,1 % / 2,57 s", "75 % / 0,9 % / 2,85 s"]}, {"c": ["Görsel-Tekil 1/e Yöneticisi, yalnız son komutu tutar", "96 % / 32,1 % / 2,11 s", "92 % / 9,1 % / 2,59 s"]}, {"c": ["② Oracle 1/e yöneticisi (varyant)", "100 % / 68,9 % / 5,85 s", "100 % / 20,4 % / 1,90 s"]}, {"c": ["⑤ Sabit k = 1,5", "75 % / 20,5 % / 4,97 s", "79 % / 20,3 % / 5,16 s"]}]}, "read": "Görüş kesilince ② %69’a kadar aşar. ① kör anlarda kendi gönderdiği komutlardan elin nereye gittiğini tahmin eder (ileri model) ve %3,1’in altında kalır. Bedeli 150 ms’de başarının %75’e düşmesidir.", "cmd": "python scripts/run_v5_robustness.py"}, {"id": "D7", "title": "Tek göz", "src": "Makale §8.7 · 12 hedef, 60 ms", "what": "Tek kamerada derinlik, el ile hedefin görünen boy oranından okunur (r₀).", "table": {"h": ["r₀ hatası", "Başarı", "Medyan son hata", "En büyük aşma"], "r": [{"ours": true, "c": ["0 %", "100 %", "0,4 mm", "2,1 %"]}, {"c": ["5 %", "0 %", "46 mm", "79 %"]}, {"c": ["10 %", "0 %", "88 mm", "151 %"]}, {"c": ["28 %", "0 %", "211 mm", "358 %"]}]}, "read": "Boy oranı doğruysa tek göz de yeter. %5 yanlışsa model güvenle ama yanlış derinliğe gider: 1/e kuralı gecikmeden doğan aşmaya karşı korur, yanlış ölçen bir algılayıcıya karşı korumaz.", "cmd": "reports/v6_mono_size_prior.jsonl"}, {"id": "D8", "title": "Gecikme yanlış ölçülürse", "src": "Makale §8.8 · 24 uzanma", "what": "Zaman damgası gecikmeyi gerçeğin yarısı kadar bildirir.", "table": {"h": ["Gecikme", "Başarı", "En büyük aşma", "Medyan süre"], "r": [{"c": ["30 ms", "100 %", "3,9 %", "0,94 s"]}, {"c": ["60 ms", "100 %", "3,7 %", "1,02 s"]}, {"c": ["100 ms", "100 %", "3,3 %", "1,17 s"]}, {"c": ["150 ms", "100 %", "3,0 %", "1,36 s"]}, {"c": ["200 ms", "100 %", "2,5 %", "1,52 s"]}]}, "read": "Gecikme yarım bildirilse bile hiçbir uzanma başarısız olmaz ve aşma %4’ün altında kalır, çünkü kazanç 2 değil yalnız 1,14–1,53 kat artar.", "cmd": "python scripts/run_v5.py"}, {"id": "D9", "title": "Eklem sensörü olmadan: bak, darbe ver, frenle", "src": "Makale Tablo 13 · 12 hedef", "what": "Motor yalnız hız komutu alır, eklem açısı hiç okunmaz; durunca fren tutar. Hücre: 5 mm içinde biten uzanma payı / en büyük aşma.", "table": {"h": ["Motor, gecikme", "Bak–darbe–fren (önerilen model)", "Sürüklenme öğrenmeden", "Sürekli yasa"], "r": [{"c": ["Güçlü motor, 60 ms", "83 % / 9,2 %", "0 % / 32,9 %", "0 % / 60,7 %"]}, {"c": ["Güçlü motor, 150 ms", "92 % / 7,6 %", "0 % / 33,2 %", "0 % / 112,7 %"]}, {"c": ["Zayıf motor, 60 ms", "58 % / 42,6 %", "0 % / 103,3 %", "0 % / 211,3 %"]}, {"c": ["Zayıf motor, 150 ms", "58 % / 42,9 %", "0 % / 103,1 %", "0 % / 365,4 %"]}]}, "read": "Güçlü motorla eklem sensörü olmadan uzanmaların %83–92’si 5 mm’de biter. Sürüklenmeyi öğrenmek şarttır; zayıf motorda başarı %58’e düşer.", "cmd": "python scripts/run_v6_encoderless.py"}, {"id": "D10", "title": "Rastgele çalışma hacmi (bağımsız test)", "src": "Makale Tablo 14 · tarayıcıdaki insansı kol · 1728 + 576 uzanma", "what": "Kolun erişim hacmi dört kabuğa bölünür (Z1 yakın, Z2 orta, Z3 sınır, Z4 erişilemez). Her hedef dört kontrolcüyle, aynı gürültüyle denenir. Hücre: başarı / en büyük aşma / medyan süre.", "table": {"h": ["Koşul", "①", "②", "④", "③"], "r": [{"c": ["İki göz, 60 ms", "88 % / 5,3 % / 2,50 s", "100 % / 1,6 % / 0,81 s", "100 % / 11,5 % / 0,80 s", "44 % / 10,8 % / 0,59 s"]}, {"c": ["İki göz, 150 ms", "97 % / 3,2 % / 2,02 s", "100 % / 1,5 % / 1,06 s", "6 % / 66,3 % / —", "3 % / 65,8 % / —"]}, {"c": ["Tek göz, 60 ms", "91 % / 8,4 % / 2,37 s", "99 % / 97,0 % / 0,92 s", "99 % / 83,9 % / 0,85 s", "31 % / 81,6 % / 0,76 s"]}, {"c": ["Tek göz, 150 ms", "99 % / 3,7 % / 2,02 s", "100 % / 114,3 % / 1,21 s", "0 % / 125,9 % / —", "0 % / 124,9 % / —"]}]}, "read": "İki gözle ② daha hızlı ve güvenilirdir. Tek gözde metrik yöntemler %84–126 aşarken ① %8,4’ün altında kalır. Erişilemez hedeflerde ① kolu tam gerip tekilliğe sokmadan durur (uzanmaların %94–100’ünde); diğerleri hiç durmaz.", "run": "w60", "cmd": ""}, {"id": "D11", "title": "Kamera hızı (fps) artarsa ulaşma kalitesi artar mı?", "src": "Yeni deney · reports/v8_framerate.md · 480 uzanma", "what": "Altı eksenli kol, 12 hedef × 2 tohum; kamera ve kontrol hızı 15, 30, 60, 100, 200 fps; görsel gecikme 60 ve 150 ms. Her hızda öz-tanılama yeniden yapılır.", "chart": "fps_os", "table": {"h": ["fps", "Öğrenilen servo gecikmesi L", "k (1/s), 60 / 150 ms", "Başarı, 60 / 150 ms", "En büyük aşma, 60 / 150 ms", "Medyan süre, 60 / 150 ms"], "r": [{"c": ["15", "0 ms", "1,13 / 0,88", "79 % / 50 %", "31,9 % / 34,0 %", "2,73 / 2,13 s"]}, {"c": ["30", "10 ms", "1,81 / 1,25", "100 % / 100 %", "6,6 % / 6,1 %", "1,00 / 1,32 s"]}, {"c": ["60", "25 ms", "2,43 / 1,52", "100 % / 100 %", "7,0 % / 6,6 %", "0,88 / 0,97 s"]}, {"c": ["100", "50 ms", "2,45 / 1,53", "100 % / 96 %", "2,6 % / 0,8 %", "1,38 / 2,18 s"]}, {"c": ["200", "50 ms", "2,83 / 1,67", "100 % / 100 %", "3,6 % / 2,6 %", "0,72 / 1,04 s"]}]}, "read": "Evet, ama bir noktaya kadar. 15 fps’de bir kare 67 ms sürer; robot 50 ms’lik kendi servo gecikmesini göremez, kazancı fazla seçer ve %32–34 aşar. 30 fps’den itibaren bütün uzanmalar başarılıdır. En az aşma, servo gecikmesinin doğru öğrenildiği 100–200 fps’dedir. 100’den 200 fps’e çıkmak az şey değiştirir, çünkü etkin gecikmenin büyük kısmı görüntü gecikmesi ve servo gecikmesidir; bunlar kamera hızıyla küçülmez.", "cmd": "python scripts/run_v8_framerate.py"}], "story": {"title": "Bu projenin amacı — 8 kısa bölümde", "prev": "Önceki", "next": "Sonraki", "replay": "Animasyonu yeniden oynat", "try_btn": "PV-Governor modelini simülasyonda dene", "fog_a": "Geç gördüğü hâlde hızlı giden sürücü", "fog_b": "Gecikmeye göre yavaşlayan sürücü (1/e kuralı)", "obstacle": "engel", "seen": "sürücünün gördüğü (geç)", "crash": "ÇARPTI", "lane_a": "Gecikmeyi hesaba katmayan kontrolcü (kδ = 1,2)", "lane_b": "PV-Governor (Önerilen), kδ = 1/e", "target": "hedef", "ghost": "kameranın gördüğü (gecikmeli)", "over": "HEDEF AŞILDI", "deff_title": "Etkin gecikme: dört parça üst üste eklenir (60 ms görsel gecikme)", "deff_parts": [["görüntü gecikmesi δ_obs", 60, "#2f5fa7"], ["servo gecikmesi L", 50, "#0f766e"], ["8 kare ortalama", 35, "#7c3aed"], ["yarım kare", 5, "#c2410c"]], "ch": [{"short": "Sorun", "title": "Sorun: robot dünyayı biraz geç görür", "html": "<p class=\"big\">Bir robot kolunu <b>yalnızca iki kameranın gördüğüne bakarak</b> bir hedefe götürmek istiyoruz. Zorluk şu: kamera görüntüsü robota her zaman <b>biraz geç</b> ulaşır (0,03–0,2 saniye).</p><p><b>Sisli yol benzetmesi.</b> Sisli bir yolda ancak birkaç saniye önceki görüntüyü görebildiğinizi düşünün. Önünüzdeki engele ne kadar yaklaştığınızı <b>geç</b> öğrenirsiniz. Aşağıdaki animasyonda iki sürücü aynı anda yola çıkıyor. Soluk mavi araba, sürücünün o an gördüğü (geç) konumdur.</p><canvas class=\"fog\" width=\"1500\" height=\"420\"></canvas><ol class=\"qw-steps\"><li><b>1. sürücü</b> geç gördüğünü hesaba katmaz. Gördüğü görüntüde engel hâlâ uzak olduğu için hızlı gider; görüntü yetiştiğinde artık engelin üstündedir: <b>çarpar</b>.</li><li><b>2. sürücü</b> görüşü ne kadar gecikmeliyse o kadar yavaş yaklaşır. Engele, çarpmadan ve mümkün olan en kısa sürede varır.</li></ol><p>Robot kolunda “çarpmak”, eli <b>hedefin ötesine geçirmek</b> demektir: bardağı devirmek, bir parçaya ya da bir insana çarpmak. Bu projenin amacı, robota 2. sürücünün davranışını <b>tam bir sayıyla</b> kazandırmaktır.</p>"}, {"short": "1/e kuralı", "title": "Kural: kazanç × gecikme = 1/e", "html": "<p class=\"big\">Kalan mesafeyi her saniye belli bir oranda kapatırız. Bu orana <b>kazanç k</b> denir. Kural: <b>k = (1/e) / δ</b>. Burada δ gecikme, e = 2,718… (Euler sayısı), 1/e ≈ 0,37.</p><p>Gecikme iki katına çıkarsa kazanç yarıya iner, robot yarı hızla yaklaşır. Örnek: δ = 0,15 s ise k = 0,37 / 0,15 ≈ 2,45; yani her saniye kalan mesafenin yaklaşık 2,45 katı hızla yaklaşılır ve mesafe küçüldükçe hız da küçülür.</p><canvas class=\"qw-cv\" width=\"1500\" height=\"560\" data-chart=\"ett\"></canvas><div class=\"leg\" data-leg=\"ett\"></div><div class=\"qw-read\"><b>Grafik adım adım nasıl okunur?</b><ol><li>Yatay eksen zamandır, gecikme cinsinden: “2” iki gecikme süresi demektir.</li><li>Dikey eksen kalan mesafedir: 1 başlangıç, 0 hedef. <b>0’ın altına inen çizgi, elin hedefi geçtiği</b> anlamına gelir.</li><li><b>1 numaralı yeşil çizgi</b> (kδ = 0,2) hiç 0’ın altına inmez ama 12 gecikme süresinde bile hedefe varamaz: güvenli ama çok yavaş.</li><li><b>2 numaralı kalın turuncu çizgi</b> (kδ = 1/e) 0’ın altına inmeyen çizgilerin <b>en hızlısıdır</b>. Görsel-Tekil 1/e Yöneticisi tam bu değeri kullanır.</li><li><b>3 numaralı mavi kesikli çizgi</b> (kδ = 0,6) sınırın biraz üstündedir: 2 civarında 0’ın biraz altına iner (el hedefi az geçer), sonra geri gelir.</li><li><b>4 numaralı gri çizgi</b> (kδ = 1,2) sınırın üç katıdır: −0,7’ye kadar iner, yukarı-aşağı salınır. El hedefi delip tekrar tekrar geçer.</li></ol></div><p class=\"note\">Bu sınır 1950’lerden beri bilinir. Yeni olan, robotun bu sınırı yalnız kendi ölçtüğü bilgiden hesaplaması ve gerçek, saniyede 100 kare alan bir döngüde de kesin sınırın %1,2 içinde kalmasıdır.</p>"}, {"short": "Önerilen model", "title": "PV-Governor (Önerilen): enkodersiz bölgesel kalkış + 1/e görsel odaklanma", "html": "<p class=\"big\">Robotlar çoğu zaman simülatörden dört bilgiyi “bedava” alır: eklem açıları, kolun tam geometrisi, santimetre cinsinden mesafe ve gerçek gecikme. <b>PV-Governor bunların hiçbirini kullanmaz.</b></p><div class=\"qw-grid4\"><div class=\"step\"><span class=\"ic\">👀</span><b>1. Görür ve Sezer</b>İki kameradan piksel konumları, zaman damgaları ve kaba 4-bit sınır-bölge gerilim bantları (ψ). Kalibre eklem enkoderi yok, cetvel yok.</div><div class=\"step\"><span class=\"ic\">🤚</span><b>2. 19 bölgeli şemasını öğrenir</b>Tek seferlik gelişimsel deneme-yanılma turunda 19 bölgesel duruşu gövde-optik koordinatlara eşler, yerel görüntü Jakobiyenlerini ve servo gecikmesi L₀’ı çıkarır.</div><div class=\"step\"><span class=\"ic\">⏱️</span><b>3. Gecikmeyi ölçer ve kalkar</b>Görüş dışı duruşlardan Evre 1 bölgesel gerilimle kalkar, ardından görüntü zaman damgalarından gecikmeyi ölçer.</div><div class=\"step\"><span class=\"ic\">🎯</span><b>4. Yaklaşır</b>Eferans kopyasıyla birlikte k = κ·b_blur·(1/e)/δ_eff hız yasasını uygular ve hedefi geçmeden varır.</div></div><p>Animasyonda üstte gecikmeyi hesaba katmayan bir kontrolcü (1), altta PV-Governor (2) aynı hedefe uzanıyor. Soluk mavi daire kameranın o an gördüğü, gecikmeli el konumudur.</p><canvas class=\"lanes\" width=\"1500\" height=\"460\"></canvas>"}, {"short": "Etkin gecikme", "title": "Neden dört parçalı gecikme?", "html": "<p class=\"big\">Kolun “geç kalması” tek bir kaynaktan gelmez. Dört parçanın hepsi toplanmazsa kazanç olması gerekenden büyük çıkar ve el hedefi deler.</p><canvas class=\"deff\" width=\"1500\" height=\"260\"></canvas><ol class=\"qw-steps\"><li><b>1. Görüntü gecikmesi δ<sub>obs</sub></b>: görüntünün çekilmesiyle robota ulaşması arasındaki süre; zaman damgasından ölçülür.</li><li><b>2. Servo gecikmesi L</b>: motora komut verildikten sonra kolun gerçekten hareket etmesine kadar geçen süre; öz-tanılamada öğrenilir.</li><li><b>3. Ortalama gecikmesi</b>: titreşimi azaltmak için son 8 görüntünün ortalaması alınır; ortalama, ortadaki görüntü kadar eskidir.</li><li><b>4. Yarım kare</b>: saniyede 100 kare alınırken bir kare 10 ms sürer; ortalamada yarısı kadar geç kalınır.</li></ol><p class=\"note\">Sadece 1. parçayı kullanan bir yönetici (makaledeki ayrıcalıklı bilgili referans) bu yüzden 30 ms’de hedefi %18,6 aşar; dört parçayı toplayan Görsel-Tekil 1/e Yöneticisi %3,5’in altında kalır.</p>"}, {"short": "Diğer yöntemler", "title": "Bilinen yöntemlerle karşılaştırma", "html": "<div class=\"qw-tw\"><table class=\"qw-t\"><tr><th>No</th><th>Yöntem</th><th>Ne bilir?</th><th>Robot tekniğinde yeri</th></tr><tr class=\"ours\"><td>①</td><td><b>PV-Governor (Önerilen)</b></td><td>Yalnız piksel ve zaman damgası</td><td>Bu çalışmanın katkısı</td></tr><tr><td>②</td><td>Oracle 1/e yöneticisi (varyant)</td><td>Gerçek gecikme, gerçek mesafe, kolun tam geometrisi</td><td>Aynı 1/e sınırını bilinen biçimde uygular; bilgileri bedava alsaydık ne olurdu sorusunu cevaplar</td></tr><tr><td>③</td><td>PID (literatür)</td><td>Gerçek mesafe; kazançlar 30 ms’de ayarlanıp bırakılmış</td><td>Endüstride en yaygın kontrolcü</td></tr><tr><td>④</td><td>Sabit kazanç P (literatür)</td><td>Gerçek mesafe; tek kazanç, 30 ms’de ayarlı</td><td>Görsel servonun klasik yasası</td></tr><tr><td>⑤</td><td>Sabit kazanç P, yeniden ayarlı (literatür)</td><td>Gerçek mesafe; bu kol için en iyi kazanç k = 1,5</td><td>Uzman ayarı yapılmış klasik yöntem: en güçlü klasik taban çizgisi</td></tr></table></div><canvas class=\"qw-cv\" width=\"1500\" height=\"560\" data-chart=\"os_delay\"></canvas><div class=\"leg\" data-leg=\"os_delay\"></div><div class=\"qw-read\"><b>Grafik adım adım</b><ol><li>Yatay eksen görsel gecikme, dikey eksen en büyük aşmadır (logaritmik: her çizgi aralığı yaklaşık 2–2,5 kat).</li><li>① turuncu kalın çizgi bütün gecikmelerde en alttadır: %0,6–3,5.</li><li>③ ve ④ (gri ve yeşil kesikli) neredeyse üst üstedir; 100 ms’den sonra %135–251’e fırlar.</li><li>② lacivert çizgi gecikme büyüdükçe iyileşir ama her noktada ①’in üstündedir.</li><li>⑤ mor kesikli çizgi %5–6 civarında düz kalır.</li></ol></div><canvas class=\"qw-cv\" width=\"1500\" height=\"560\" data-chart=\"succ_delay\"></canvas><div class=\"leg\" data-leg=\"succ_delay\"></div><p class=\"note\">İkinci grafik başarıyı (hedefe 5 mm içinde yerleşme) gösterir: ③ ve ④ 100 ms’de %17’ye, 150 ms’de %0’a düşer.</p>"}, {"short": "Başarı durumu", "title": "Gerçekten işe yarıyor mu?", "html": "<p class=\"big\"><b>Kısa cevap:</b> simülasyonda evet; ama her konuda en iyisi değil ve henüz gerçek robotta denenmedi.</p><div class=\"qw-cols\"><div><h4>✅ Kazandığı yerler</h4><ul><li>30–200 ms gecikmede 120 uzanmanın 118’inde hedefe 5 mm içinde yerleşti; en fazla %3,5 aştı.</li><li>Robotun motoru değişince kendini yeniden ayarladı; ayarlı klasik yöntem uzanmaların dörtte birini kaçırdı.</li><li>Göz kesintili bakınca bile %3,1’in altında kaldı; referans %69 aştı.</li><li>Ulaşılamayan hedefte kolu tekilliğe zorlamadan durdu.</li><li>Kuram, parçalar çıkarılınca ne kadar aşacağını önceden söyledi (%12 ve %47 öngörü, %12 ve %42 ölçüm).</li></ul></div><div><h4>⚠️ Kaybettiği yerler</h4><ul><li><b>Yavaş:</b> 60–200 ms’de 1,9–3,1 kat uzun sürer. Asıl neden derinlik algısıdır (iki kamera arası 6,5 cm).</li><li>Uzmanca yeniden ayarlanmış klasik yöntem, robot değişmedikçe eşit güvenilir ve daha hızlıdır.</li><li>Tek gözde boy oranı %5 yanlışsa yanlış derinliğe gider.</li><li>Eklem sınırına dayanınca öğrendiği model bozulur.</li><li>Bütün sonuçlar simülasyondur.</li></ul></div></div><p><button class=\"go\" data-hub=\"1\">📊 Makaledeki bütün deneyleri gör ve tarayıcıda çalıştır</button></p>"}, {"short": "Kamera hızı", "title": "Soru: kamera daha hızlı olursa (fps artarsa) ulaşma da iyileşir mi?", "html": "<p class=\"big\"><b>Cevap: evet, ama bir noktaya kadar.</b> Bunu ölçmek için 480 uzanmalık yeni bir deney yaptık: 15, 30, 60, 100 ve 200 fps; 60 ve 150 ms görsel gecikme.</p><canvas class=\"qw-cv\" width=\"1500\" height=\"560\" data-chart=\"fps_os\"></canvas><div class=\"leg\" data-leg=\"fps_os\"></div><div class=\"qw-read\"><b>Grafik adım adım</b><ol><li>Yatay eksen kamera hızı (saniyedeki kare), dikey eksen en büyük aşmadır.</li><li><b>15 fps:</b> iki çizgi de %32–34’tedir. Bir kare 67 ms sürer; robot 50 ms’lik kendi motor gecikmesini göremez, kazancı fazla seçer ve hedefi geçer.</li><li><b>30–60 fps:</b> aşma %6–7’ye iner, bütün uzanmalar başarılıdır. Motor gecikmesi hâlâ olduğundan küçük öğrenilir (10–25 ms).</li><li><b>100–200 fps:</b> motor gecikmesi doğru öğrenilir (50 ms) ve aşma %0,8–3,6’ya iner.</li><li><b>100 → 200 fps</b> az şey değiştirir: etkin gecikmenin %85–95’i görüntü gecikmesi ve motor gecikmesidir, bunlar kamera hızıyla küçülmez.</li></ol></div><canvas class=\"qw-cv\" width=\"1500\" height=\"560\" data-chart=\"fps_succ\"></canvas><div class=\"leg\" data-leg=\"fps_succ\"></div><p class=\"note\"><b>Pratik kural:</b> kamera, motor gecikmesini en az iki kareyle görebilecek hızda olmalı (50 ms için en az 40 fps; 100 fps rahattır). Bundan sonra görüntüyü daha hızlı aktarmak ve işlemek, kamerayı hızlandırmaktan daha çok işe yarar. Hareket süresi kamera hızıyla düzenli değişmez (0,7–2,2 s), çünkü asıl sınırlayıcı derinlik algısıdır.</p>"}, {"short": "Simülasyon", "title": "Bu sayfa ne işe yarar, nasıl kullanılır?", "html": "<p class=\"big\">Bu sayfa, kurulum gerektirmeden tarayıcıda çalışan bir robot laboratuvarıdır. Kolu, iki kamerayı ve modelleri yan yana görürsünüz.</p><figure class=\"qw-shot\"><img src=\"shots/sim_overview.png\" alt=\"Sayfanın genel görünüşü\" loading=\"lazy\" onerror=\"this.parentNode.style.display='none'\"><figcaption>Sayfanın genel görünüşü</figcaption></figure><figure class=\"qw-shot\"><img src=\"shots/sim_eyes_scene.png\" alt=\"Göz pencereleri ve 3B sahne\" loading=\"lazy\" onerror=\"this.parentNode.style.display='none'\"><figcaption>Göz pencereleri ve 3B sahne</figcaption></figure><figure class=\"qw-shot\"><img src=\"shots/sim_hub.png\" alt=\"Makale deneyleri penceresi\" loading=\"lazy\" onerror=\"this.parentNode.style.display='none'\"><figcaption>Makale deneyleri penceresi</figcaption></figure><ol class=\"qw-steps\"><li><b>Göz pencereleri:</b> iki kameranın gördüğü görüntü. El ve hedefin pikselleri buradadır; Görsel-Tekil 1/e Yöneticisi yalnız bunu kullanır.</li><li><b>3B sahne:</b> kol, hedef, kameralar. Kesikli renkli kollar diğer modellerin aynı hedefe uzanışıdır (hayalet ikizler).</li><li><b>İkiz modeller çubuğu:</b> ★ PV-Governor (Önerilen) her zaman seçilidir. Bir model adına tıklayınca kısa açıklaması açılır.</li><li><b>▶ Simülasyonu Başlat:</b> kol hedefe uzanır. Sekme 4’ten gecikmeyi büyütüp tekrar deneyin: algısal yönetici gecikmeyle orantılı yavaşlar ama hedefi geçmez.</li><li><b>📊 Makale deneyleri:</b> makaledeki bütün deneylerin tabloları, numaralı grafikleri ve tarayıcıda toplu çalıştırma.</li><li><b>⇱ Kontrol döngüsü diyagramı:</b> modelin içindeki hesap adımlarını 3B sahnenin yanında canlı gösterir.</li></ol>"}]}};
   const NUM = ['①', '②', '③', '④', '⑤', '⑥'];
   // ---------- 1. names and groups ----------
   try {
@@ -12749,11 +12844,11 @@ try { renderGhostModelBar(); } catch (e) { }
   window.__qwInView = j => !!(IN_VIEW[j.z] && IN_VIEW[j.z][j.i]);
   // six-axis paper values (Table 7) for the delay sweep
   window.__qwPaperDelay = {
-    'binocular|0.03': { pg: [100, 3.5, 1.06], governor: [92, 18.6, 3.71], pid: [83, 29.7, 4.50], fixed: [83, 29.7, 4.50] },
-    'binocular|0.06': { pg: [100, 2.8, 1.30], governor: [100, 9.9, 0.42], pid: [58, 53.3, 4.84], fixed: [67, 53.7, 4.81] },
-    'binocular|0.1':  { pg: [100, 2.0, 1.67], governor: [100, 5.3, 0.61], pid: [17, 134.8, null], fixed: [17, 135.0, null] },
-    'binocular|0.15': { pg: [100, 0.9, 2.12], governor: [100, 3.7, 0.96], pid: [0, 211.1, null], fixed: [0, 212.5, null] },
-    'binocular|0.2':  { pg: [92, 0.6, 2.40], governor: [100, 3.0, 1.27], pid: [0, 250.7, null], fixed: [0, 251.1, null] } };
+    'binocular|0.03': { pvg: [100, 10.2, 1.04], pg: [100, 3.4, 1.26], governor: [92, 18.6, 3.65], pid: [92, 34.3, 4.04], fixed: [100, 4.6, 1.62] },
+    'binocular|0.06': { pvg: [100, 9.6, 1.02], pg: [100, 2.6, 1.55], governor: [100, 9.9, 1.08], pid: [75, 60.5, 4.70], fixed: [100, 4.9, 1.52] },
+    'binocular|0.1':  { pvg: [100, 9.0, 0.95], pg: [100, 1.6, 1.95], governor: [100, 5.3, 0.64], pid: [13, 134.8, 4.99], fixed: [100, 5.2, 1.40] },
+    'binocular|0.15': { pvg: [100, 8.3, 0.86], pg: [96, 0.8, 2.38], governor: [100, 3.7, 0.99], pid: [0, 211.1, null], fixed: [100, 5.7, 1.28] },
+    'binocular|0.2':  { pvg: [100, 7.7, 0.94], pg: [92, 0.5, 2.78], governor: [100, 3.0, 1.28], pid: [0, 266.4, null], fixed: [100, 6.0, 1.11] } };
   window.__qwDelayNote = L.delay_note;
 
   // ---------- 3. modal helper ----------
@@ -12974,6 +13069,155 @@ try { renderGhostModelBar(); } catch (e) { }
   // build e(t) chart data now (needs dde)
   if (L.charts.ett) L.charts.ett.series.forEach(s => { s.pts = dde(s.kd, 12); });
   try { renderGhostModelBar(); renderCompareTable(); } catch (e) { }
+})();
+</script>
+
+<!-- Taşınabilir Canlı Parametre & Aktif Koşul İzleme Penceresi (v1.3.0) -->
+<div id="qwLiveParamWin" aria-label="Canlı Parametre ve Aktif Koşul İzleme Penceresi">
+  <div class="lp-hdr" id="qwLiveParamHdr">
+    <span>&#9881; Canlı Parametreler &amp; Aktif Koşullar</span>
+    <div class="lp-hdr-btns">
+      <button type="button" id="lpBtnCollapse" title="Küçült/Genişlet">&minus;</button>
+      <button type="button" id="lpBtnClose" title="Gizle">&times;</button>
+    </div>
+  </div>
+  <div class="lp-body">
+    <div class="lp-mode-bar">
+      <span id="lpRunMode">Tekli Koşu</span>
+      <span id="lpCtrlBadge">&#9733; PV-Governor</span>
+    </div>
+    <div class="lp-grid">
+      <div class="lp-k">Duruş / Hedef</div><div class="lp-v" id="lpPostureTgt">—</div>
+      <div class="lp-k">Lens (1/2.8&quot;)</div><div class="lp-v" id="lpLens">—</div>
+      <div class="lp-k">Görüş / Bakış</div><div class="lp-v" id="lpVisionGaze">—</div>
+      <div class="lp-k">Aciliyet Sınıfı</div><div class="lp-v" id="lpUrgency">—</div>
+      <div class="lp-k">Gecikme / Gürültü</div><div class="lp-v" id="lpDelayNoise">—</div>
+      <div class="lp-k">PVG Karar Modu</div><div class="lp-v" id="lpPvgPhase">—</div>
+      <div class="lp-k">Gövde &rarr; Hedef</div><div class="lp-v" id="lpPvgZones">—</div>
+      <div class="lp-k">5-Eklem Bantları</div><div class="lp-v" id="lpPvgBands">—</div>
+      <div class="lp-k">Fovea / Odak Dışı</div><div class="lp-v" id="lpFoveaBlur">—</div>
+    </div>
+    <div class="lp-diff-box">
+      <div class="lp-diff-title">Önceki Koşuya Göre Değişenler:</div>
+      <div id="lpDiffChips"><span class="lp-chip same">İlk durum</span></div>
+    </div>
+  </div>
+</div>
+<script>
+(function initLiveParamWin() {
+  const win = document.getElementById('qwLiveParamWin');
+  const hdr = document.getElementById('qwLiveParamHdr');
+  const btnTog = document.getElementById('btnToggleLiveParams');
+  const btnCol = document.getElementById('lpBtnCollapse');
+  const btnCls = document.getElementById('lpBtnClose');
+  if (!win || !hdr) return;
+
+  let prevSnap = null;
+  let lastRunMode = 'Tekli Koşu';
+  const ctrlLabelMap = {
+    pvg: '★ PV-Governor (Önerilen)',
+    pg: 'Salt Görsel 1/e (Ablasyon)',
+    hdap: 'İnsan-HDA',
+    hlsl: 'HLSL',
+    governor: 'Governor',
+    pid: 'Klasik PID',
+    lqr: 'LQR',
+    fixed: 'Sabit Kazanç (P)',
+    bio: 'Kas-Seyirme Bio'
+  };
+
+  function toggleWin(forceOpen) {
+    const open = (forceOpen !== undefined) ? !!forceOpen : !win.classList.contains('open');
+    win.classList.toggle('open', open);
+    if (btnTog) btnTog.classList.toggle('on', open);
+  }
+  if (btnTog) btnTog.addEventListener('click', () => toggleWin());
+  if (btnCol) btnCol.addEventListener('click', () => win.classList.toggle('collapsed'));
+  if (btnCls) btnCls.addEventListener('click', () => toggleWin(false));
+
+  let dragOn = false, dx = 0, dy = 0;
+  hdr.addEventListener('mousedown', (e) => {
+    if (e.target && e.target.tagName === 'BUTTON') return;
+    dragOn = true;
+    const r = win.getBoundingClientRect();
+    win.style.left = r.left + 'px';
+    win.style.top = r.top + 'px';
+    win.style.right = 'auto';
+    win.style.bottom = 'auto';
+    dx = e.clientX - r.left;
+    dy = e.clientY - r.top;
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!dragOn) return;
+    win.style.left = Math.max(4, Math.min(window.innerWidth - 120, e.clientX - dx)) + 'px';
+    win.style.top = Math.max(4, Math.min(window.innerHeight - 50, e.clientY - dy)) + 'px';
+  });
+  window.addEventListener('mouseup', () => { dragOn = false; });
+
+  window.__qwUpdateLiveParamWin = function (meta, frameIdx) {
+    if (typeof state === 'undefined') return;
+    const $ = (id) => document.getElementById(id);
+    if (meta && meta.runMode) {
+      lastRunMode = meta.runMode;
+      toggleWin(true);
+    }
+    const ctrl = (meta && meta.ctrl) ? meta.ctrl : (state.controller || 'pvg');
+    const sp = state.speed || {};
+    const postSel = $('selPosture');
+    const postName = postSel ? postSel.value : 'özel';
+    const tgtStr = Array.isArray(state.target) ? state.target.map(v => v.toFixed(2)).join(', ') : '—';
+    const lensSel = $('selLensPreset');
+    const lensVal = lensSel ? lensSel.value : '6mm';
+    const lensStr = `${lensVal} (f=${Math.round(state.focalPx || 580)}px)`;
+    const visStr = `${state.visionMode || 'binocular'} / ${state.gazeMode || 'auto'}`;
+    const tierStr = `${state.speedTierName || 'normal'} (vmax=${(sp.vmax || 0.5).toFixed(2)}, qd=${(sp.maxQd || 1.4).toFixed(2)}, κ=${(sp.kScale || 1.0).toFixed(2)}, ε=${((sp.eps || 0.004) * 1000).toFixed(1)}mm)`;
+    const delStr = `τ_vis=${Math.round((state.delay || 0.06) * 1000)}ms, τ_prop=25ms, σ=${(state.noisePx || 0.25).toFixed(2)}px, m=${(state.payloadKg || 0).toFixed(1)}kg`;
+
+    if ($('lpRunMode')) $('lpRunMode').textContent = lastRunMode;
+    if ($('lpCtrlBadge')) $('lpCtrlBadge').textContent = ctrlLabelMap[ctrl] || ctrl;
+    if ($('lpPostureTgt')) $('lpPostureTgt').textContent = `${postName} → [${tgtStr}]`;
+    if ($('lpLens')) $('lpLens').textContent = lensStr;
+    if ($('lpVisionGaze')) $('lpVisionGaze').textContent = visStr;
+    if ($('lpUrgency')) $('lpUrgency').textContent = tierStr;
+    if ($('lpDelayNoise')) $('lpDelayNoise').textContent = delStr;
+
+    const tr = state.traj;
+    const idx = (frameIdx !== undefined && frameIdx !== null && tr && tr.t) ? Math.max(0, Math.min(tr.t.length - 1, frameIdx)) : 0;
+    const diag = (tr && tr.pvgDiag && tr.pvgDiag[idx]) ? tr.pvgDiag[idx] : null;
+    if ($('lpPvgPhase')) $('lpPvgPhase').textContent = diag ? `${diag.decision_mode} (α=${(diag.alpha || 0).toFixed(2)}, fov=${diag.in_fov ? 'İÇİNDE' : 'DIŞINDA'})` : (ctrl === 'pvg' ? '—' : 'Yok (PVG dışı)');
+    if ($('lpPvgZones')) $('lpPvgZones').textContent = diag ? `${diag.body_zone} → ${diag.target_zone}` : '—';
+    if ($('lpPvgBands')) $('lpPvgBands').textContent = (diag && diag.bands) ? diag.bands.join(' | ') : '—';
+    if ($('lpFoveaBlur')) {
+      $('lpFoveaBlur').textContent = diag && diag.foveal_acuity !== undefined
+        ? `w_fov=${diag.foveal_acuity.toFixed(2)}, blur=${(diag.defocus_blur || 0).toFixed(2)}`
+        : '—';
+    }
+
+    if (meta) {
+      const curSnap = {
+        kontrolcü: ctrlLabelMap[ctrl] || ctrl,
+        hedef: `[${tgtStr}]`,
+        duruş: postName,
+        lens: lensVal,
+        görüş: state.visionMode || 'binocular',
+        aciliyet: state.speedTierName || 'normal',
+        gecikme: `${Math.round((state.delay || 0.06) * 1000)}ms`
+      };
+      const diffs = [];
+      if (prevSnap) {
+        Object.keys(curSnap).forEach(k => {
+          if (curSnap[k] !== prevSnap[k]) diffs.push(`${k}: ${prevSnap[k]} → ${curSnap[k]}`);
+        });
+      }
+      const diffEl = $('lpDiffChips');
+      if (diffEl) {
+        diffEl.innerHTML = diffs.length
+          ? diffs.map(d => `<span class="lp-chip">${d}</span>`).join('')
+          : '<span class="lp-chip same">Aynı parametreler (tekrar)</span>';
+      }
+      prevSnap = curSnap;
+    }
+  };
 })();
 </script>
 </body>

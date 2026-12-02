@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Human-like Stereo Perspective &amp; Singularity Laboratory — robosimu v1.2.0 (PV-Governor)</title>
+<title>Human-like Stereo Perspective &amp; Singularity Laboratory — robosimu v1.3.0 (PV-Governor)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1629,6 +1629,45 @@
   #qwRunStrip .bar i { display: block; height: 100%; width: 0; background: #f97316; }
   #qwRunStrip button { border: 0; border-radius: 6px; padding: 3px 9px; cursor: pointer; font: 600 12px Inter, sans-serif; }
   #qwRunStrip .stop { background: #f97316; color: #fff; }
+  /* Live Parameter & Active-Condition Inspector Window (v1.3.0) */
+  #qwLiveParamWin {
+    position: fixed; right: 16px; bottom: 16px; width: 356px; max-height: 78vh;
+    z-index: 10040; background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(8px);
+    border: 1.5px solid #cbd5e1; border-radius: 10px; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+    font-family: Inter, system-ui, sans-serif; font-size: 11px; color: #1e293b;
+    display: none; flex-direction: column; overflow: hidden;
+  }
+  #qwLiveParamWin.open { display: flex; }
+  #qwLiveParamWin.collapsed .lp-body { display: none; }
+  .lp-hdr {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 7px 10px; background: linear-gradient(90deg, #1b2a41, #273c5c); color: #fff;
+    cursor: move; user-select: none; font-weight: 700; font-size: 11.5px;
+  }
+  .lp-hdr-btns { display: flex; gap: 4px; }
+  .lp-hdr-btns button {
+    border: 0; background: rgba(255,255,255,0.16); color: #fff; border-radius: 4px;
+    padding: 1px 7px; font-size: 11px; cursor: pointer; font-weight: 700;
+  }
+  .lp-hdr-btns button:hover { background: rgba(255,255,255,0.3); }
+  .lp-body { padding: 8px 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  .lp-mode-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 4px 7px; border-radius: 6px; background: #eff6ff; border: 1px solid #bfdbfe;
+    font-weight: 600; color: #1e3a8a;
+  }
+  .lp-grid { display: grid; grid-template-columns: 106px 1fr; gap: 3px 8px; align-items: baseline; }
+  .lp-k { color: #64748b; font-weight: 600; }
+  .lp-v { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: #0f172a; word-break: break-word; }
+  .lp-diff-box {
+    padding: 5px 7px; border-radius: 6px; background: #fff7ed; border: 1px solid #fed7aa;
+  }
+  .lp-diff-title { font-weight: 700; color: #9a3412; font-size: 10.5px; margin-bottom: 3px; }
+  .lp-chip {
+    display: inline-block; margin: 1px 3px 1px 0; padding: 1px 5px; border-radius: 4px;
+    background: #ffedd5; color: #9a3412; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 600;
+  }
+  .lp-chip.same { background: #f1f5f9; color: #475569; }
 </style>
 </head>
 <body>
@@ -1645,7 +1684,7 @@
     <button class="btn" id="btnSymbolGlossary" title="Explanation of all symbols and abbreviations in the program">Symbol Guide</button>
     <button class="btn" id="btnReset">&#8634; Back to Setup</button>
     <button class="btn" id="btnParallax">Active Camera Micro-Movement (Parallax Test)</button>
-    <span style="font-size:10px;color:var(--ink-soft);margin-left:4px;">Paneller:</span>
+    <span style="font-size:10px;color:var(--ink-soft);margin-left:4px;">Panels:</span>
     <button class="btn pw-restore on" id="pwRestoreEyeL" data-target="pwEyeL" title="Show/hide left eye panel">Left Eye</button>
     <button class="btn pw-restore on" id="pwRestoreEyeR" data-target="pwEyeR" title="Show/hide right eye panel">Right Eye</button>
     <button class="btn pw-restore on" id="pwRestoreScene" data-target="pwScene" title="Show/hide 3D scene">3D Scene</button>
@@ -1653,7 +1692,8 @@
     <button class="btn pw-restore on" id="pwRestoreSide" data-target="pwSideview" title="Show/hide side view">Side</button>
     <button class="btn" id="btnSaveSettings" title="Save all settings to this browser">&#128190; Save</button>
     <button class="btn" id="btnDefaultSettings" title="Reset all settings to default and delete the saved copy">&#8634; Defaults</button>
-    <span class="qw-ver-badge" id="hdrVersionBadge" title="robosimu workbench build &amp; revision">v1.2.0 · 2026-12-01</span>
+    <button class="btn" id="btnToggleLiveParams" title="Open/close the draggable Live Parameter &amp; Active-Condition Inspector window">&#9881; Live Params</button>
+    <span class="qw-ver-badge" id="hdrVersionBadge" title="robosimu workbench build &amp; revision">v1.3.0 · 2026-12-01</span>
   </div>
 </header>
 <div class="concept-drawer" id="conceptDrawer" aria-label="Academic Concept and Reading Guide">
@@ -1736,7 +1776,7 @@
       <div class="sym-row"><span class="sym-s">τ<sub>b</sub></span><span>Holding brake torque (locks at the target; needs no continuous current)</span></div>
       <div class="sym-row"><span class="sym-s">T<sub>comp</sub></span><span>Compensation time — time over which the remaining error is closed</span></div>
       <div class="sym-row"><span class="sym-s">S0–S6</span><span>Intermittent gaze state machine (Search→Hand→Target→Blind Flight→Re-settle→Comp.→Lock)</span></div>
-      <div class="sym-row"><span class="sym-s">Ğ</span><span>Learned forward model — efference copy integral (the only information during blind flight)</span></div>
+      <div class="sym-row"><span class="sym-s">G&#770;</span><span>Learned forward model — efference copy integral (the only information during blind flight)</span></div>
       <div class="sym-row"><span class="sym-s">Σ<sub>eff</sub></span><span>Efference copy uncertainty envelope — input to the gaze trigger</span></div>
       <div class="sym-row"><span class="sym-s">R<sub>max</sub></span><span>Reach limit — compensated by rotating the waist</span></div>
     </div>
@@ -2011,11 +2051,14 @@
       <div class="ctrl-group">
         <label>Commercial Stereo Lens (1/2.8&quot; CMOS, 640&times;480)</label>
         <select id="selLensPreset">
-          <option value="6mm" selected>6 mm — 58&deg;&times;45&deg; Human Central Overlap (f = 580 px)</option>
+          <option value="6mm" selected>&#9733; 6 mm — 58&deg;&times;45&deg; Most Human-Like Binocular Overlap (f = 580 px, Recommended)</option>
           <option value="4mm">4 mm — 79&deg;&times;63&deg; Wide Peripheral (f = 390 px)</option>
           <option value="8mm">8 mm — 44&deg;&times;34&deg; Central Macular (f = 795 px)</option>
-          <option value="2.8mm">2.8 mm — 103&deg;&times;85&deg; Ultra-Wide (f = 255 px)</option>
+          <option value="2.8mm">2.8 mm — 103&deg;&times;85&deg; Ultra-Wide / Near-Fisheye (f = 255 px)</option>
         </select>
+        <div style="font-size:10px;color:#475569;margin-top:3px;line-height:1.35;">
+          <b>Human equivalence:</b> A <b>6 mm</b> low-distortion M12/CS lens on 1/2.8&quot; CMOS (58&deg;&times;45&deg;) matches the ~55–60&deg; human binocular functional overlap without 2.8 mm fisheye warping; PV-Governor also models foveal-peripheral acuity falloff (&gt;15&deg;) and disparity-defocus blur gain.
+        </div>
       </div>
       <div class="ctrl-group">
         <label>Human-like Speed Class (Urgency Level)</label>
@@ -2036,23 +2079,23 @@
         <summary>Detailed Speed / Ramp Settings (filled automatically when a class is selected)</summary>
         <div class="ctrl-group" style="margin-top:8px;">
           <label>Max. Hand Speed v<sub>max</sub> <span class="val" id="valVmax">0.50 m/s</span></label>
-          <input type="range" id="rngVmax" min="0.05" max="1.50" step="0.01" value="0.50">
+          <input type="range" id="rngVmax" min="0.05" max="3.00" step="0.01" value="0.50">
         </div>
         <div class="ctrl-group">
           <label>Max. Joint Speed q̇<sub>max</sub> <span class="val" id="valMaxQd">1.40 rad/s</span></label>
-          <input type="range" id="rngMaxQd" min="0.30" max="3.50" step="0.05" value="1.40">
+          <input type="range" id="rngMaxQd" min="0.30" max="7.00" step="0.05" value="1.40">
         </div>
         <div class="ctrl-group">
           <label>Gain Multiplier κ/(1/e) <span class="val" id="valKScale">1.00</span></label>
-          <input type="range" id="rngKScale" min="0.40" max="1.25" step="0.01" value="1.00">
+          <input type="range" id="rngKScale" min="0.40" max="2.50" step="0.01" value="1.00">
         </div>
         <div class="ctrl-group">
           <label>Arrival Tolerance ε <span class="val" id="valEps">4.0 mm</span></label>
-          <input type="range" id="rngEps" min="1.0" max="10.0" step="0.5" value="4.0">
+          <input type="range" id="rngEps" min="1.0" max="25.0" step="0.5" value="4.0">
         </div>
         <div class="ctrl-group">
           <label>Launch Ramp Floor φ<sub>min</sub> <span class="val" id="valPhiMin">0.28</span></label>
-          <input type="range" id="rngPhiMin" min="0.05" max="0.90" step="0.01" value="0.28">
+          <input type="range" id="rngPhiMin" min="0.05" max="0.98" step="0.01" value="0.28">
         </div>
         <div class="ctrl-group">
           <label>Ramp Slope γ <span class="val" id="valGamma">0.55</span></label>
@@ -2740,27 +2783,29 @@ return [e[0]/r * vMag, e[1]/r * vMag, e[2]/r * vMag];</textarea>
       </table>
     </div>
     <div class="card concept-card-wide tab-hidden" data-tab="tab5" id="cardApproaches5">
-      <div class="card-title">Compared approaches and abbreviations <span class="sub">What are we comparing with what?</span></div>
-      <div class="card-explain">Every controller belongs to one of four groups: <span class="cat-chip cat-this">★ This work</span> is the contribution of the paper. The <span class="cat-chip cat-ref">reference</span> applies the same 1/<var>e</var> law with the simulator’s privileged information. <span class="cat-chip cat-old">Variants and Ablations</span> are other forms of the same 1/<var>e</var> idea; they are not evaluated in the paper. <span class="cat-chip cat-lit">Literature</span> methods are the classical baselines of robot control. The comparisons in the paper are made against the reference and the literature methods.</div>
-      <div class="appr-wrap"><table class="appr-tab"><tr><th>Model</th><th>Expansion</th><th>Grup</th><th>Information given to the controller</th><th>Place in robotics</th></tr><tr class="cat-this"><td><b>★ Visual-Only 1/e Governor</b> (the proposed model)</td><td>Perceptual 1/e speed governor; the 1/e law computed from pixels and timestamps only</td><td><b>This work</b> (the paper’s contribution)</td><td>Only the hand and target pixel positions in the two cameras and the image timestamps. <var>Ĵ</var> and the servo delay <var>L</var> are learned by motor babbling (self-identification).</td><td>Combines uncalibrated visual servoing (learning the Jacobian by estimation) with the 1/<var>e</var> limit of a delayed loop. It uses no joint angle, metric distance or true delay.</td></tr><tr class="cat-ref"><td><b>Oracle 1/e governor (reference)</b></td><td>Speed governor limited by the 1/<var>e</var> delay, <var>k</var> = 1/(<var>e</var>·<var>δ</var><sub>eff</sub>)</td><td>Reference (the “oracle governor” of the paper)</td><td>Metric hand–target error, analytic Jacobian, true delay.</td><td>The same law, but with the privileged information provided by the simulator. An upper reference to measure the cost of the perceptual version giving up this information.</td></tr><tr class="cat-old"><td><b>HLSL</b></td><td><i>Human-Like Stereo Looming</i>: human-like stereo looming + bell-curve speed envelope</td><td>Variant</td><td>Metric back-projection from stereo and apparent size, true delay.</td><td>Places a smooth-onset, smooth-stop speed envelope <var>φ</var>(<var>t</var>) on top of the 1/<var>e</var> limit. Inspired by the bell-shaped speed profile of human reaching (Flash & Hogan, 1985).</td></tr><tr class="cat-old"><td><b>Human-HDA</b></td><td><i>Human-like Dynamic Approach</i>: human-like dynamic approach</td><td>Variant</td><td>Same as HLSL.</td><td>In addition to HLSL, a speed ceiling based on distance and urgency, signal-dependent motor noise (Harris & Wolpert, 1998) and sequential (triphasic) joint activation: shoulder → elbow → wrist.</td></tr><tr class="cat-old"><td><b>Bio-Pulse</b></td><td>Biomimetic pulse (muscle contraction) model</td><td>Variant</td><td>Same as HLSL.</td><td>Produces speed not with a continuous command but with a duty-cycle-adjusted pulse train. It is the precursor of the encoderless look–pulse–brake controller in the paper (§8.9).</td></tr><tr class="cat-lit"><td><b>PID</b></td><td>Proportional–integral–derivative controller</td><td>Baseline</td><td>Metric error (measured hand–target difference).</td><td>The most widespread feedback controller in industry. Its gains are tuned at one operating point; retuning is needed when the delay or the plant changes.</td></tr><tr class="cat-lit"><td><b>LQR</b></td><td>Linear quadratic regulator (<i>Linear Quadratic Regulator</i>)</td><td>Baseline</td><td>Metric error and speed (state vector).</td><td>An optimal state feedback computed from a plant model. A double-integrator model is used here; if the model does not include the delay, it is sensitive to delay.</td></tr><tr class="cat-lit"><td><b>Fixed gain P</b></td><td>Proportional visual servo, <var>v</var> = <var>k</var>·<var>e</var></td><td>Baseline</td><td>Metric error.</td><td>The classical exponential decay law of visual servoing (Chaumette & Hutchinson, 2006); it is the default law in visual servoing libraries. The gain is chosen for a single delay.</td></tr></table></div>
+      <div class="card-title">Compared approaches and abbreviations <span class="sub">Three-group taxonomy: Proposed / Variants &amp; Ablations / Baselines</span></div>
+      <div class="card-explain">Every controller belongs to one of three formal groups: <span class="cat-chip cat-this">&#9733; Proposed Model</span> is <b>PV-Governor</b>. <span class="cat-chip cat-var">Variants &amp; Ablations</span> include the visual-only 1/<var>e</var> ablation and privileged metric variants (Oracle 1/<var>e</var>, HLSL, HDA, Bio-Pulse). <span class="cat-chip cat-lit">Baselines</span> are classical literature controllers (PID, LQR, Fixed Gain P).</div>
+      <div class="appr-wrap"><table class="appr-tab"><tr><th>Model</th><th>Expansion</th><th>Group</th><th>Information given to the controller</th><th>Role in robotics</th></tr><tr class="cat-this"><td><b>&#9733; PV-Governor</b> (Proposed)</td><td>Two-Phase Proprioceptive–Visual 1/<var>e</var> Speed Governor</td><td><b>Proposed Model</b></td><td>Coarse 4-bit regional end-range tension (<var>ψ</var>, 25 ms lag), binocular pixels + timestamps, and internal neck heading (<var>θ</var><sub>az</sub>, <var>θ</var><sub>el</sub>). Zero encoders, zero metric XYZ.</td><td>Launches unseen out-of-FOV arms into view via a 19-zone body schema, then blends into efference-copy-assisted 1/(<var>e</var>&middot;<var>δ</var><sub>eff</sub>) visual homing.</td></tr><tr class="cat-var"><td><b>Visual-Only 1/<var>e</var> Governor</b></td><td>Perceptual 1/<var>e</var> speed governor (pixels + timestamps only)</td><td>Ablation</td><td>Only hand and target pixel positions and timestamps (no proprioception).</td><td>Isolates the contribution of Phase-1 regional proprioceptive launch; stalls when the hand starts outside FOV.</td></tr><tr class="cat-var"><td><b>Oracle 1/<var>e</var> governor</b></td><td>Speed governor limited by the 1/<var>e</var> delay, <var>k</var> = 1/(<var>e</var>&middot;<var>δ</var><sub>eff</sub>)</td><td>Variant</td><td>Metric hand–target error, analytic Jacobian, true delay.</td><td>Privileged metric reference applying the same 1/<var>e</var> law to quantify the cost of encoder-free operation.</td></tr><tr class="cat-var"><td><b>HLSL</b></td><td><i>Human-Like Stereo Looming</i>: stereo looming + bell-curve speed envelope</td><td>Variant</td><td>Metric back-projection from stereo and apparent size, true delay.</td><td>Places a smooth-onset, smooth-stop speed envelope <var>φ</var>(<var>t</var>) on top of the 1/<var>e</var> limit (Flash &amp; Hogan, 1985).</td></tr><tr class="cat-var"><td><b>Human-HDA</b></td><td><i>Human-like Dynamic Approach</i></td><td>Variant</td><td>Same as HLSL.</td><td>Adds distance/urgency speed ceiling, signal-dependent noise (Harris &amp; Wolpert, 1998), and proximal-to-distal joint sequencing.</td></tr><tr class="cat-var"><td><b>Bio-Pulse</b></td><td>Biomimetic pulse model</td><td>Variant</td><td>Same as HLSL.</td><td>Generates pulsed velocity commands via duty-cycle modulation.</td></tr><tr class="cat-lit"><td><b>PID</b></td><td>Proportional–integral–derivative controller</td><td>Baseline</td><td>Metric error (measured hand–target difference).</td><td>Classical feedback tuned at one nominal delay; oscillates when latency grows.</td></tr><tr class="cat-lit"><td><b>LQR</b></td><td>Linear quadratic regulator</td><td>Baseline</td><td>Metric error and speed (state vector).</td><td>Double-integrator optimal state feedback without explicit delay modeling.</td></tr><tr class="cat-lit"><td><b>Fixed gain P</b></td><td>Proportional visual servo, <var>v</var> = <var>k</var>&middot;<var>e</var></td><td>Baseline</td><td>Metric error.</td><td>Classical exponential decay law tuned at 30 ms nominal delay.</td></tr></table></div>
       <details class="abbr-details"><summary>Abbreviations and terms</summary><table class="appr-tab abbr-tab"><tr><td>1/<var>e</var> law</td><td>The fastest gain for approaching the target without overshoot in a delayed loop: <var>k</var>·<var>δ</var> ≤ 1/<var>e</var> ≈ 0.368</td></tr><tr><td><var>δ</var><sub>eff</sub></td><td>Effective delay: measured visual delay + servo delay + averaging and sampling delay</td></tr><tr><td>Privileged information</td><td>Information the simulator gives the controller that a real robot could not know by itself: joint angle, metric distance, true delay, analytic Jacobian (<i>oracle / privileged information</i>)</td></tr><tr><td>Motor babbling (self-identification)</td><td>The arm moves each joint slightly in turn and watches how the image changes, building its own model (<i>motor babbling</i>)</td></tr><tr><td>Efferent kopya</td><td>The internally stored copy of the command sent by the controller; used to estimate where the hand is when there is no image</td></tr><tr><td><var>Ĵ</var>, <var>Ĵ</var><sup>+</sup></td><td>The learned image Jacobian and its damped inverse</td></tr><tr><td>SD (DOF)</td><td>Degrees of freedom (<i>DOF</i>); this arm has 6 DOF</td></tr><tr><td>DH</td><td>Denavit–Hartenberg: a convention that describes joint frames with four parameters (<var>θ</var>, <var>d</var>, <var>a</var>, <var>α</var>)</td></tr><tr><td>DK / TK (FK / IK)</td><td>Forward kinematics (hand position from angles) and inverse kinematics (angles from hand position)</td></tr><tr><td>DLS</td><td>Damped least squares (<i>DLS</i>): inverse kinematics near a singularity</td></tr><tr><td><var>w</var>(<var>q</var>)</td><td>Manipulability (Yoshikawa): if it approaches 0, the arm is at a singularity</td></tr><tr><td>SO(3), SE(3)</td><td>The set of 3D rotations, and 3D position + rotation (rigid-body motion)</td></tr><tr><td>IBVS</td><td>Image-based visual servoing (<i>IBVS</i>)</td></tr><tr><td><var>ρ</var><sub>s</sub></td><td>Ratio of the apparent sizes of the hand and the target; at 1 the hand is at the target’s depth</td></tr><tr><td>Sakkad</td><td>A fast jump of the eye between two gaze points; no image is acquired in between</td></tr><tr><td>Parallax</td><td>When the gaze point shifts, a near object moves more than a far one</td></tr><tr><td>MT, <var>T</var><sub>s</sub></td><td>Movement time and settling time</td></tr><tr><td>TP</td><td>Fitts throughput (bit/s), per ISO 9241-411</td></tr><tr><td><var>E</var><sub>init</sub>, %<var>T</var><sub>comp</sub></td><td>Error at the end of the first (ballistic) phase and the percentage of total time spent in the correction phase</td></tr><tr><td>Z1–Z4</td><td>Workspace shells: near, middle, boundary, unreachable</td></tr><tr><td>FOV, px, HUD</td><td>Field of view, pixels, on-scene indicator panel</td></tr></table></details>
     </div>
     <div class="card fs-academic tab-hidden" data-tab="tab5" id="cardPaperPlayer">
-      <div class="card-title">Watch the paper’s experiments: random workspace protocol <span class="sub">Paper §8.11 · Table 14 · same targets, same initial poses, same noise seeds</span></div>
+      <div class="card-title">Watch the paired-seed workspace experiments <span class="sub">4 Shells &times; 12 Postures &times; 5 Controllers · same targets, same initial poses, same noise seeds</span></div>
       <div class="card-explain">
-        The volume the arm can reach is divided into <b>four shells</b> around the shoulder using a map derived from 20 000 random joint angles. In each reach the arm starts from one of <b>12 random initial poses</b> (the hand is visible in both cameras, the arm is away from singularity). The target is a random point inside the chosen shell. Each target is tried with <b>four controllers</b> (<span class="cat-chip cat-this">this work</span> perceptual 1/<var>e</var>, <span class="cat-chip cat-ref">reference</span> oracle 1/e governor, <span class="cat-chip cat-lit">literature</span> fixed gain P and PID) one after another with the same noise (paired design), position task only. <b>Success:</b> settling within 6 mm of the target within 5 s. <b>Unreachable shell Z4:</b> no controller can get there. What is measured is whether the arm stops before fully extending into a singularity (<var>w</var><sub>min</sub> ≥ 0.001).
-        The motion is watched in the <b>3D scene, eye windows and side/top views</b> at the top of the page. Results accumulate below next to the values in the paper.
+        The reachable volume is divided into <b>four shells</b> (Z1 near, Z2 mid, Z3 boundary, Z4 unreachable) from 20 000 random joint poses. Each reach starts from one of <b>12 initial poses</b> and tests each target sequentially across <b>5 controllers</b> (<span class="cat-chip cat-this">Proposed</span> PV-Governor, <span class="cat-chip cat-var">Ablation</span> Visual-Only 1/<var>e</var>, <span class="cat-chip cat-ref">Variant</span> Oracle 1/<var>e</var>, and <span class="cat-chip cat-lit">Baselines</span> Fixed P and PID) with identical noise seeds.
       </div>
       <div class="pp-zones" id="ppZones"><span data-z="Z1">Z1 near · 0.25–0.45 m</span><span data-z="Z2">Z2 mid · 0.45–0.58 m</span><span data-z="Z3">Z3 boundary · 0.58–0.69 m</span><span data-z="Z4">Z4 unreachable · 0.75–0.95 m</span></div>
       <div class="pp-modes">
-        <label><input type="radio" name="ppMode" value="w60" checked> <b>Watchable set A</b>: two eyes, 60 ms. 4 zones × 3 targets × 4 controllers = <b>48 reaches</b>, animated (about 7 minutes at x1 speed).</label>
-        <label><input type="radio" name="ppMode" value="w150m"> <b>Watchable set B</b>: single eye, 150 ms. 48 reaches, animated. The condition in which metric laws miss the target with a single eye.</label>
-        <label><input type="radio" name="ppMode" value="full"> <b>Full protocol (paper Table 14)</b>: 3 seeds × 2 vision × 2 delays × 4 zones × 12 targets × 4 controllers = <b>2304 reaches</b>, fast computation without animation (a few minutes).</label>
-        <label><input type="radio" name="ppMode" value="delay"> <b>Delay sweep</b> (the browser-arm counterpart of Table 7 of the paper): two eyes, 30/60/100/150/200 ms × 6 targets × 4 controllers = <b>120 reaches</b>, animated.</label>
+        <div style="font-size:11.5px;line-height:1.45;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;margin-bottom:8px;">
+          <b>Experimental Protocol &amp; Why Each Target Repeats 5 Times:</b> To guarantee a zero-variance <i>paired-seed comparison</i>, each target and start posture is executed sequentially across <b>5 controllers</b> (<code>① ★ PV-Governor (Proposed)</code>, <code>② Visual-Only 1/e (Ablation)</code>, <code>③ Oracle 1/e Governor</code>, <code>④ Fixed Gain P</code>, <code>⑤ Classic PID</code>) under identical conditions: <b>Lens</b> = <code>6 mm (1/2.8&quot; CMOS, 58&deg;&times;45&deg;, f=580 px)</code>, <b>Zones</b> = <code>Z1 near / Z2 mid / Z3 limit / Z4 unreachable</code>, <b>Delays</b> = <code>60 ms</code> or <code>150 ms</code>, <b>Vision</b> = <code>Binocular</code> or <code>Mono-Left</code>, <b>Urgency</b> = <code>Normal (5.0 s window)</code>. Watch the floating <b>&#9881; Live Params</b> window to see which controller &amp; parameters are active at every moment.
+        </div>
+        <label><input type="radio" name="ppMode" value="w60" checked> <b>Watchable set A</b>: two eyes, 60 ms. 4 zones &times; 3 targets &times; 5 controllers = <b>60 reaches</b>, animated (paired-seed sweep).</label>
+        <label><input type="radio" name="ppMode" value="w150m"> <b>Watchable set B</b>: single eye, 150 ms. <b>60 reaches</b>, animated. The condition in which metric laws miss the target with a single eye.</label>
+        <label><input type="radio" name="ppMode" value="full"> <b>Full protocol (workspace shells)</b>: 3 seeds &times; 2 vision &times; 2 delays &times; 4 zones &times; 12 targets &times; 5 controllers = <b>2880 reaches</b>, fast computation without animation.</label>
+        <label><input type="radio" name="ppMode" value="delay"> <b>Delay sweep</b> (browser counterpart of E6b/Table 13): two eyes, 30/60/100/150/200 ms &times; 6 targets &times; 5 controllers = <b>150 reaches</b>, animated.</label>
       </div>
       <div class="pp-ctl">
         <button class="btn btn-accent" id="ppStart">&#9654; Start</button>
-        <button class="btn" id="ppPause" disabled>&#10074;&#10074; Duraklat</button>
+        <button class="btn" id="ppPause" disabled>&#10074;&#10074; Pause</button>
         <button class="btn" id="ppStop" disabled>&#9632; Stop</button>
         <button class="btn" id="ppSkip" disabled>&#9197; Skip this reach</button>
         <span style="font-size:12px">Speed:</span>
@@ -2805,7 +2850,7 @@ return [e[0]/r * vMag, e[1]/r * vMag, e[2]/r * vMag];</textarea>
           <div class="k-val" id="kpiEInit">-- mm</div>
         </div>
         <div class="kpi">
-          <div class="k-lbl">Kompanzasyon T<sub>comp</sub> / %T<sub>comp</sub></div>
+          <div class="k-lbl">Compensation T<sub>comp</sub> / %T<sub>comp</sub></div>
           <div class="k-val" id="kpiTComp">-- / -- %</div>
         </div>
         <div class="kpi">
@@ -2890,7 +2935,7 @@ return [e[0]/r * vMag, e[1]/r * vMag, e[2]/r * vMag];</textarea>
         </div>
       </div>
       <div class="method-refs">
-        <b>Kaynaklar:</b>
+        <b>References:</b>
         <ol class="ref-list-inline">
           <li id="ref-fitts54">Fitts, P. M. (1954). The information capacity of the human motor system in controlling the amplitude of movement. <i>J. Exp. Psychol.</i> <b>47</b>, 381–391.</li>
           <li id="ref-mac92">MacKenzie, I. S. (1992). Fitts' law as a research and design tool in human–computer interaction. <i>Hum.–Comput. Interact.</i> <b>7</b>, 91–139.</li>
@@ -2944,19 +2989,33 @@ return [e[0]/r * vMag, e[1]/r * vMag, e[2]/r * vMag];</textarea>
       </div>
     </div>
     <div class="card dash-card tab-hidden" id="benchSuiteCard" data-tab="tab5">
-      <div class="card-title">Standard Academic Benchmark Suite <span class="sub">ISO 9241-411 Fitts TP + Lambert-W + Monocular Parallax + Synchronous Waist (5 Scenarios × 6 Controllers)</span></div>
+      <div class="card-title">Expanded Academic Benchmark Suite <span class="sub">ISO 9241-411 Fitts TP + Lambert-W + Blind Regional Launch + Reflex Urgency (10 Scenarios &times; 8 Controllers)</span></div>
       <div class="card-explain">
-        Browser counterpart of the five-scenario protocol of the v4 stereo-looming manuscript (R4, §4.4, Table 8). Without changing any gain, it compares the <b>Human-HDA</b> and <b>HLSL</b> laws with <b>PID</b>, <b>LQR</b>, <b>Fixed (P)</b> and <b>Governor</b>. The browser uses a simplified kinematic model, so its numbers differ from the paper; the paper's values are produced by <code>python -m robosimu.cli benchmark models/human_arm.json --seeds 10</code> (<code>reports/academic_benchmark.md</code>).
+        Browser counterpart of the expanded v1.3.0 protocol (R4, &sect;4.4–4.6). Compares <b>&#9733; PV-Governor (Proposed, encoder-free)</b> and <b>Visual-Only 1/e (Ablation)</b> against <b>Human-HDA</b>, <b>HLSL</b>, <b>Governor</b>, <b>PID</b>, <b>LQR</b>, and <b>Fixed (P)</b> across <b>10 scenarios (S1–S10)</b>.
+        <div style="margin-top:6px;padding:7px 9px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;font-size:11px;line-height:1.45;">
+          <b>Experimental Parameters Listed:</b>
+          <b>Camera/Lens:</b> 1/2.8&quot; CMOS 640&times;480, 6 mm (58&deg;&times;45&deg;, <i>f</i>=580 px, <i>b</i>=65 mm) ·
+          <b>Proprioceptive Delay:</b> 25 ms (4-bit regional tension, zero encoders) ·
+          <b>Visual Delays:</b> S1/S3/S4/S5/S6/S8/S10 = 60 ms; S7/S9 = 80 ms; S2 = 120 ms ·
+          <b>Noise (&sigma;<sub>px</sub>):</b> 0.20–0.35 px ·
+          <b>Start Postures:</b> S1–S5 <code>ready_desk</code> (in-FOV); S6/S8 <code>hanging_natural</code> (blind); S7/S10 <code>side_guard</code> (blind); S9 <code>cross_body_rest</code> (blind) ·
+          <b>Urgency:</b> S1–S9 <code>Normal</code> (&#949;=4 mm, <i>q&#775;</i><sub>max</sub>=1.8 rad/s); S10 <code>Reflex</code> (&#949;=18 mm, <i>q&#775;</i><sub>max</sub>=6.2 rad/s, &kappa;=1.50/e).
+        </div>
       </div>
       <div class="dash-toolbar">
-        <button class="btn btn-accent" id="btnRunAcademicBenchmark" style="font-size:11px;">&#9654; Run standard 5 scenarios (fast computation, no animation)</button>
+        <button class="btn btn-accent" id="btnRunAcademicBenchmark" style="font-size:11px;">&#9654; Run expanded 10 scenarios (fast computation, no animation)</button>
         <select id="selBenchScenarioFilter" style="width:auto;min-width:220px;font-size:11px;padding:4px 8px;">
-          <option value="all" selected>All Scenarios (S1–S5 Full Table)</option>
-          <option value="S1">S1: Nominal Binocular Stereo (60 ms)</option>
+          <option value="all" selected>All Scenarios (S1–S10 Full Table, 80 runs)</option>
+          <option value="S1">S1: Nominal Binocular Stereo (60 ms, ready_desk)</option>
           <option value="S2">S2: High Delay Stress (120 ms — Lambert-W)</option>
           <option value="S3">S3: Boundary / Near Singularity (human_wdls vs plain_dls)</option>
           <option value="S4">S4: Monocular Neck Parallax vs Fixed (+28 % Scale)</option>
           <option value="S5">S5: Lateral Out-of-Sphere Synchronous Waist + Arm ([0.42, -0.42, 0.86])</option>
+          <option value="S6">S6: Blind Hanging Start &rarr; Mid-Shelf ([0.38, -0.12, 0.88])</option>
+          <option value="S7">S7: Blind Side-Guard &rarr; Contralateral Overhead ([0.10, 0.50, 0.85])</option>
+          <option value="S8">S8: Blind Hanging &rarr; Near-Head Precision ([0.10, -0.17, 0.85])</option>
+          <option value="S9">S9: Blind Cross-Body &rarr; Low-Front ([0.10, 0.27, 0.30])</option>
+          <option value="S10">S10: Urgent / Ballistic Reflex Reach (side_guard, 1.2 s)</option>
         </select>
         <button class="btn" id="btnRunCrossZone" style="font-size:11px;" title="Arm and target random in different volume shells: start Z1–Z3 × target Z1–Z4">&#9654; Cross volume (fast computation, CSV)</button>
         <button class="btn" id="btnRunZoneBenchmark" style="font-size:11px;" title="Equal number of random targets and random start poses in reachable/unreachable volumes">&#9654; Random volume (fast computation, CSV)</button>
@@ -3176,8 +3235,8 @@ const POSTURE_LABELS = {
 // Human speed / urgency tiers and their realistic biomechanical task sub-contexts
 const SPEED_TIERS = {
   reflex: {
-    base: { vmax: 1.15, maxQd: 3.0, kScale: 1.18, eps: 8.0, phiMin: 0.68, gamma: 0.35, termP: 0.28, dur: 1.6 },
-    desc: 'Ballistic movement triggered at the spinal-brainstem level at the moment of danger/protection. Almost no visual correction; speed over accuracy. Since κ > 1/e, a small overshoot is accepted.',
+    base: { vmax: 2.40, maxQd: 6.20, kScale: 1.50, eps: 18.0, phiMin: 0.92, gamma: 0.22, termP: 0.18, dur: 1.1 },
+    desc: 'Ballistic movement triggered at the spinal-brainstem level at the moment of danger/protection. Speed dominates over accuracy (relaxed ε = 18 mm, κ = 1.50/e); high peak velocity and small overshoot are physiologically natural.',
     subs: {
       catch_falling: {
         label: 'Catching a glass falling off the table edge',
@@ -3186,12 +3245,12 @@ const SPEED_TIERS = {
       },
       threat_grab: {
         label: 'Pulling / pushing the hand away to avoid collision risk',
-        mod: { vmax: 1.12, eps: 1.4, phiMin: 1.15 },
+        mod: { vmax: 1.10, eps: 1.15, phiMin: 1.04 },
         ctx: { posture: 'side_guard', target: [0.38, -0.12, 0.88], payload: 0.0, delay: 0.04, note: 'Defensive reflex: instant protective reaction from the side-guard posture.' }
       },
       hot_surface: {
         label: 'Sudden reflex withdrawal on contact with a hot surface',
-        mod: { vmax: 1.08, eps: 1.25, termP: 0.75 },
+        mod: { vmax: 1.06, eps: 1.10, termP: 0.85 },
         ctx: { posture: 'low_table_pick', target: [0.32, 0.06, 0.92], payload: 0.0, delay: 0.03, note: 'Protective withdrawal: fast retreat from a low surface to the upper safe zone.' }
       }
     }
@@ -4136,7 +4195,7 @@ function runSimulationForController(ctrlName, singMode, opts) {
   const lagSteps = Math.max(1, Math.round(retroDelay / dt));
   const eps = sp.eps;
   const vmax = sp.vmax;
-  const kappa = Math.min(1.25, sp.kScale) / Math.E;
+  const kappa = Math.min(2.20, sp.kScale) / Math.E;
   let q = Q0.slice();
   let qd = [0, 0, 0, 0, 0, 0];
   let tauPrev = [0, 0, 0, 0, 0, 0];
@@ -4185,7 +4244,7 @@ function runSimulationForController(ctrlName, singMode, opts) {
     return [uG - uT, vG - vT, 150.0 * Math.log(Math.max(oG.sizePx, 1e-3) / Math.max(oT.sizePx, 1e-3) / pgR0)];
   };
 
-  // ---- Regional Proprioceptive-Visual 1/e Governor (pvg v1.1.0): Proposed Master Model ----
+  // ---- Regional Proprioceptive-Visual 1/e Governor (pvg v1.3.0): Proposed Master Model ----
   // Zero encoders: coarse 4-bit regional potentiometer / end-range stretch cues only
   const pvgPropCfg = { deadzone: 0.20, midSlope: 0.25, power: 2.0, noiseStd: 0.04, quantBits: 4 };
   const pvgBandLabel = (v) => v <= -0.80 ? 'LIMIT-' : v <= -0.45 ? 'HIGH-' : v <= -0.10 ? 'LOW-' : v < 0.10 ? 'NEUTRAL' : v < 0.45 ? 'LOW+' : v < 0.80 ? 'HIGH+' : 'LIMIT+';
@@ -4432,7 +4491,7 @@ function runSimulationForController(ctrlName, singMode, opts) {
     const neckDel = neckBuffer[Math.max(0, neckBuffer.length - 1 - lagSteps)];
     const neckYDel = neckDel[0], neckZDel = neckDel[1], waistDel = neckDel[2];
     if (ctrlName === 'pvg' && pvgAnchors) {
-      // Zero-oracle regional gaze coordination: rough hand direction from 16-zone schema + commanded trunk yaw (never pNow)
+      // Zero-oracle regional gaze coordination: rough hand direction from 19-zone schema + commanded trunk yaw (never pNow)
       const propLagG = Math.min(lagSteps, Math.round(0.025 / dt));
       const qPropG = qHist[Math.max(0, qHist.length - 1 - propLagG)] || q;
       const psiG = senseEndRangeTensionJS(qPropG, true);
@@ -4722,11 +4781,13 @@ function runSimulationForController(ctrlName, singMode, opts) {
     // Synchronized waist (central column) rotation coupled with arm transport speed & progress
     const waistYawStep = waistYaw;
     if (ctrlName === 'pvg') {
+      const urgRatioW = clampN(sp.maxQd / 1.40, 0.45, 4.50);
+      const wScale = Math.sqrt(urgRatioW);
       if (Math.abs(goalWaistYaw - waistYaw0) > 1e-4) {
-        const uTime = clampN((step + 1) * dt / Math.max(0.45, 0.55 * duration), 0.0, 1.0);
+        const uTime = clampN((step + 1) * dt / Math.max(0.22, 0.55 * duration / wScale), 0.0, 1.0);
         const sSync = uTime * uTime * (3.0 - 2.0 * uTime);
         const desWaist = waistYaw0 + (goalWaistYaw - waistYaw0) * sSync;
-        waistYawVel = clampN((desWaist - waistYaw) / Math.max(dt * 4.0, 0.04), -1.60, 1.60);
+        waistYawVel = clampN((desWaist - waistYaw) / Math.max(dt * 4.0, 0.04), -1.60 * wScale, 1.60 * wScale);
         waistYaw = clampN(waistYaw + waistYawVel * dt, -58 * DEG, 58 * DEG);
       } else {
         waistYawVel = 0.0;
@@ -4906,7 +4967,13 @@ function runSimulationForController(ctrlName, singMode, opts) {
         : Math.min(1.0, pvgAlpha + dt / 0.10);
       if (!handInFov && pvgAlpha <= 1e-4) pvgBuf.length = 0;
 
-      // Mode 1: Out-of-FOV Regional Body-Zone Launch
+      // Mode 1: Out-of-FOV Regional Body-Zone Launch (urgency-scaled v1.3.0)
+      const urgRatio = clampN(sp.maxQd / 1.40, 0.45, 4.50);
+      const kScaleEff = clampN(sp.kScale, 0.40, 2.20);
+      const epsPxEff = clampN(0.35 * ((sp.eps * 1000.0) / 4.0), 0.15, 2.50);
+      const rampS = urgRatio > 1.8 ? 0.015 : (urgRatio > 1.15 ? 0.035 : 0.06);
+      const launchGainScale = Math.pow(urgRatio, 0.42);
+      const launchCap = clampN(1.65 * Math.pow(urgRatio, 0.68), 0.85, 5.20);
       const computeLaunch = () => {
         const wProx = [1.15, 1.35, 1.15, 0.55, 0.45];
         const qL = [0, 0, 0, 0, 0, 0];
@@ -4914,19 +4981,19 @@ function runSimulationForController(ctrlName, singMode, opts) {
         const Aopt = [[784.0, 0, 0], [0, 784.0, 0], [0, 0, 784.0]];
         for (let a1 = 0; a1 < 3; a1++) for (let b1 = 0; b1 < 3; b1++) for (let j = 0; j < 5; j++) Aopt[a1][b1] += J[a1][j] * J[b1][j];
         const yOpt = solve3x3(Aopt, eOpt);
-        const ramp = Math.min(1.0, Math.max(0.30, t / 0.06));
+        const ramp = Math.min(1.0, Math.max(0.30, t / rampS));
         for (let j = 0; j < 5; j++) {
           if (state.locked[j]) continue;
-          const qdOpt = -1.35 * (J[0][j] * yOpt[0] + J[1][j] * yOpt[1] + J[2][j] * yOpt[2]);
-          qL[j] = -2.6 * wProx[j] * (psi[j] - psiGoal[j]) + 0.65 * qdOpt;
+          const qdOpt = -1.35 * launchGainScale * (J[0][j] * yOpt[0] + J[1][j] * yOpt[1] + J[2][j] * yOpt[2]);
+          qL[j] = -2.6 * launchGainScale * wProx[j] * (psi[j] - psiGoal[j]) + 0.65 * qdOpt;
         }
         // Anatomical clearance: hanging arm lifting toward mid/high sector
         if (!state.locked[1] && psi[1] < -0.40 && sTgt[1] > -40.0 && qL[1] < 0.6) {
-          qL[1] = Math.max(qL[1], 1.15);
+          qL[1] = Math.max(qL[1], 1.15 * launchGainScale);
         }
         let mxL = 0;
         for (let j = 0; j < 5; j++) { qL[j] *= ramp; mxL = Math.max(mxL, Math.abs(qL[j])); }
-        if (mxL > 1.65) for (let j = 0; j < 5; j++) qL[j] *= 1.65 / mxL;
+        if (mxL > launchCap) for (let j = 0; j < 5; j++) qL[j] *= launchCap / mxL;
         return qL;
       };
 
@@ -4959,20 +5026,20 @@ function runSimulationForController(ctrlName, singMode, opts) {
           ePred[r] += 0.55 * corr;
         }
         const dEff = 0.45 * retroDelay + 0.05 + (pvgBuf.length - 1) * dt / 2 + dt / 2;
-        const kPvg = blurGain * ((1.0 / Math.E) / dEff);
+        const kPvg = kScaleEff * blurGain * ((1.0 / Math.E) / dEff);
         const rPx = Math.hypot(ePred[0], ePred[1], ePred[2]);
         kPvgDbg = kPvg; dEffDbg = dEff; rPxDbg = rPx;
         eBarDbg = eBar.slice(); ePredDbg = ePred.slice();
         const wProxVis = [1.0, 1.0, 0.95, 0.72, 0.55];
         const A = [[0.2025, 0, 0], [0, 0.2025, 0], [0, 0, 0.2025]];
         for (let a1 = 0; a1 < 3; a1++) for (let b1 = 0; b1 < 3; b1++) for (let j = 0; j < 5; j++) A[a1][b1] += J[a1][j] * wProxVis[j] * J[b1][j];
-        const y = rPx > 0.35 ? solve3x3(A, ePred) : [0, 0, 0];
+        const y = rPx > epsPxEff ? solve3x3(A, ePred) : [0, 0, 0];
         let mxV = 0;
         for (let j = 0; j < 5; j++) {
           qVis[j] = state.locked[j] ? 0 : -kPvg * wProxVis[j] * (J[0][j] * y[0] + J[1][j] * y[1] + J[2][j] * y[2]);
           mxV = Math.max(mxV, Math.abs(qVis[j]));
         }
-        const vCap = Math.min(sp.maxQd, 1.55);
+        const vCap = urgRatio <= 1.35 ? Math.min(sp.maxQd, 1.65) : Math.min(sp.maxQd, 5.50);
         if (mxV > vCap) for (let j = 0; j < 5; j++) qVis[j] *= vCap / mxV;
       }
       const qLaunch = pvgAlpha < 0.999 ? computeLaunch() : [0, 0, 0, 0, 0, 0];
@@ -6812,7 +6879,7 @@ function drawEyeViewport(canvasId, isLeft, idx) {
     ctx.stroke();
     ctx.font = '600 8.5px Consolas, monospace';
     ctx.fillStyle = ctx.strokeStyle;
-    const retTxt = isHand ? 'EL' : (isMid ? 'TARAMA' : 'TARGET');
+    const retTxt = isHand ? 'HAND' : (isMid ? 'SCAN' : 'TARGET');
     ctx.fillText(retTxt, fixP.x + 17, fixP.y - 14);
     ctx.restore();
   }
@@ -7203,7 +7270,7 @@ function renderSetupPreview() {
     badge.className = assess.reachable ? 'status-pill' : 'status-pill danger';
     badge.textContent = assess.reachable ? 'REACHABLE · PARALLAX POSITIVE' : 'NEAR SINGULARITY LIMIT';
     document.getElementById('chipReachDist').innerHTML =
-      `Range Class: <b>${ord0.proximityClass}</b> · Arm Safety: <b>${assess.reachable ? 'SUFFICIENT' : 'SINIRDA'}</b>`;
+      `Range Class: <b>${ord0.proximityClass}</b> · Arm Safety: <b>${assess.reachable ? 'SUFFICIENT' : 'AT LIMIT'}</b>`;
     document.getElementById('chipLooming').innerHTML =
       `Looming Flow: <b>${ord0.looming}</b> · Direction: <b>${ord0.horiz} / ${ord0.vert} (${ord0.depth})</b>`;
     document.getElementById('chipSing').innerHTML = `Singularity: <b>${w0 >= 0.04 ? 'COMFORT ZONE' : 'BOUNDARY ZONE'}</b>`;
@@ -7349,9 +7416,9 @@ function updateUIFrame(idx) {
     ts: document.getElementById('telTimeScale')
   };
   if (tel.time && tr) {
-    const zLabel = { target: 'TARGET', hand: 'EL', mid: 'TARAMA', auto: 'AUTOMATIC' };
-    tel.time.textContent = state.theoremMode ? `ADIM ${idx}` : `${tr.t[idx].toFixed(2)} s`;
-    tel.gaze.textContent = zLabel[tr.gaze[idx]] || 'TARAMA';
+    const zLabel = { target: 'TARGET', hand: 'HAND', mid: 'SCAN', auto: 'AUTOMATIC' };
+    tel.time.textContent = state.theoremMode ? `STEP ${idx}` : `${tr.t[idx].toFixed(2)} s`;
+    tel.gaze.textContent = zLabel[tr.gaze[idx]] || 'SCAN';
     if (tel.gazePhase) tel.gazePhase.textContent = gazePhase;
     if (tel.sampleAge) tel.sampleAge.textContent = state.theoremMode
       ? (isSamp ? 'FRESH SAMPLE' : 'HOLDING (HOLD)')
@@ -7373,6 +7440,9 @@ function updateUIFrame(idx) {
     tel.brake.style.color = state.brakesEngaged ? '#2f6b4f' : '#8b1e1e';
     tel.ts.textContent = `x${state.timeScale}`;
   }
+  if (typeof window.__qwUpdateLiveParamWin === 'function') {
+    window.__qwUpdateLiveParamWin(null, idx);
+  }
   document.getElementById('rngScrub').max = tr.t.length - 1;
   document.getElementById('rngScrub').value = idx;
   document.getElementById('lblTime').textContent = state.theoremMode ? `Faz: ${gazePhase}` : `t = ${tr.t[idx].toFixed(2)} s`;
@@ -7382,7 +7452,7 @@ function updateUIFrame(idx) {
     badge.className = assess.reachable ? 'status-pill' : 'status-pill danger';
     badge.textContent = `${ord.proximityClass} · ${gazePhase}`;
     document.getElementById('chipReachDist').innerHTML =
-      `Proximity Class: <b>${ord.proximityClass}</b> · Reach: <b>${assess.reachable ? 'REACHABLE' : 'SINIRDA'}</b>`;
+      `Proximity Class: <b>${ord.proximityClass}</b> · Reach: <b>${assess.reachable ? 'REACHABLE' : 'AT LIMIT'}</b>`;
     document.getElementById('chipLooming').innerHTML =
       `Looming: <b>${ord.looming}</b> · Position: <b>${ord.horiz} / ${ord.vert} (${ord.depth})</b>`;
     document.getElementById('chipSing').innerHTML =
@@ -8280,7 +8350,7 @@ function buildDiagnosticBundle(activeTraj) {
   }
   return {
     meta: {
-      workbench_version: '1.2.0',
+      workbench_version: '1.3.0',
       build_date: '2026-12-01',
       language: document.documentElement.lang || 'en',
       captured_at_iso: new Date().toISOString(),
@@ -8329,7 +8399,7 @@ function downloadDiagnosticLog(bundle) {
   window.__lastDiagBundle = b;
   updateDiagBtnBadge(b);
   const ts = new Date().toISOString().replace(/[-:]/g, '').replace(/\..+/, '').replace('T', '_');
-  const name = `robosimu_diag_v1.2.0_${b.meta.active_controller}_${ts}.json`;
+  const name = `robosimu_diag_v1.3.0_${b.meta.active_controller}_${ts}.json`;
   const blob = new Blob([JSON.stringify(b, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -8372,6 +8442,9 @@ function runAndAnimate() {
     window.__lastDiagRef = null;
     const expBtn = document.getElementById('btnExportDiagLog');
     if (expBtn) { expBtn.classList.remove('ready', 'warn'); expBtn.innerHTML = '&#11015; Download Log (.json)'; }
+  }
+  if (typeof window.__qwUpdateLiveParamWin === 'function') {
+    window.__qwUpdateLiveParamWin({ runMode: 'Single Run', ctrl: state.controller }, 0);
   }
   updateKPIs();
   renderCompareTable();
@@ -8461,7 +8534,7 @@ function renderCompareTable() {
 function startPlay() {
   if (state.playing) return;
   state.playing = true;
-  document.getElementById('btnPlayPause').innerHTML = '&#10074;&#10074; Duraklat';
+  document.getElementById('btnPlayPause').innerHTML = '&#10074;&#10074; Pause';
   const br = document.getElementById('btnRunReach');
   if (br) br.innerHTML = '&#10074;&#10074; Stop';
   const sb = document.getElementById('soStartBtn');
@@ -10690,7 +10763,7 @@ function drawDashPhase() {
 
   drawSvgLegendRow(svg, [
     { color: '#7d2a2f', alpha: 0.24, stroke: '#7d2a2f', label: 'Balistik Faz', width: 78 },
-    { color: '#1b2a41', alpha: 0.20, stroke: '#1b2a41', label: 'Kompanzasyon', width: 92 },
+    { color: '#1b2a41', alpha: 0.20, stroke: '#1b2a41', label: 'Compensation', width: 92 },
     { line: true, color: DASH_MODEL_COLORS[activeCtrl] || '#1b2a41', label: DASH_MODEL_LABELS[activeCtrl] || 'Recommended', width: 84 },
     { line: true, dash: '5 3', color: DASH_MODEL_COLORS[cmpName] || '#7d2a2f', label: (DASH_MODEL_LABELS[cmpName] || 'PID') + ' (comp.)', width: 95 }
   ], padL, 21);
@@ -11079,61 +11152,133 @@ document.getElementById('btnDashCsv').addEventListener('click', () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
 
-// ===== Standart Akademik Benchmark Paketi (5 Senaryo × 6 Kontrolcü) =====
+// ===== Expanded Academic Benchmark Suite (10 Scenarios × 8 Controllers) =====
 const BENCHMARK_SCENARIOS_JS = [
   {
     id: 'S1',
     name: 'S1: Nominal Binocular (60 ms)',
+    startPosture: 'ready_desk',
     target: [0.45, 0.12, 0.88],
     delayS: 0.06,
     noisePx: 0.25,
     visionMode: 'binocular',
     durS: 3.0,
-    waistSync: true
+    waistSync: true,
+    tier: 'normal'
   },
   {
     id: 'S2',
     name: 'S2: High Delay 120 ms (Lambert-W)',
+    startPosture: 'ready_desk',
     target: [0.45, 0.12, 0.88],
     delayS: 0.12,
     noisePx: 0.35,
     visionMode: 'binocular',
     durS: 3.5,
-    waistSync: true
+    waistSync: true,
+    tier: 'normal'
   },
   {
     id: 'S3',
     name: 'S3: Boundary / Near Singularity (human_wdls vs plain_dls)',
+    startPosture: 'ready_desk',
     target: [0.56, 0.08, 0.96],
     delayS: 0.06,
     noisePx: 0.25,
     visionMode: 'binocular',
     durS: 4.2,
-    waistSync: false
+    waistSync: false,
+    tier: 'normal'
   },
   {
     id: 'S4',
     name: 'S4: Single-Eye Neck Parallax vs Fixed (+28 % Scale)',
+    startPosture: 'ready_desk',
     target: [0.45, 0.12, 0.88],
     delayS: 0.06,
     noisePx: 0.20,
     visionMode: 'mono_left',
     durS: 4.0,
-    waistSync: true
+    waistSync: true,
+    tier: 'normal'
   },
   {
     id: 'S5',
     name: 'S5: Lateral Out-of-Sphere Synchronous Waist + Arm ([0.42, -0.42, 0.86])',
+    startPosture: 'ready_desk',
     target: [0.42, -0.42, 0.86],
     delayS: 0.06,
     noisePx: 0.25,
     visionMode: 'binocular',
     durS: 3.5,
-    waistSync: true
+    waistSync: true,
+    tier: 'normal'
+  },
+  {
+    id: 'S6',
+    name: 'S6: Blind Hanging Start → Mid-Shelf ([0.38, -0.12, 0.88])',
+    startPosture: 'hanging_natural',
+    target: [0.38, -0.12, 0.88],
+    delayS: 0.06,
+    noisePx: 0.25,
+    visionMode: 'binocular',
+    durS: 3.5,
+    waistSync: true,
+    tier: 'normal'
+  },
+  {
+    id: 'S7',
+    name: 'S7: Blind Side-Guard → Contralateral Overhead ([0.10, 0.50, 0.85])',
+    startPosture: 'side_guard',
+    target: [0.10, 0.50, 0.85],
+    delayS: 0.08,
+    noisePx: 0.25,
+    visionMode: 'binocular',
+    durS: 3.8,
+    waistSync: true,
+    tier: 'normal'
+  },
+  {
+    id: 'S8',
+    name: 'S8: Blind Hanging → Near-Head Precision ([0.10, -0.17, 0.85])',
+    startPosture: 'hanging_natural',
+    target: [0.10, -0.17, 0.85],
+    delayS: 0.06,
+    noisePx: 0.25,
+    visionMode: 'binocular',
+    durS: 3.5,
+    waistSync: true,
+    tier: 'normal'
+  },
+  {
+    id: 'S9',
+    name: 'S9: Blind Cross-Body → Low-Front ([0.10, 0.27, 0.30])',
+    startPosture: 'cross_body_rest',
+    target: [0.10, 0.27, 0.30],
+    delayS: 0.08,
+    noisePx: 0.25,
+    visionMode: 'binocular',
+    durS: 3.6,
+    waistSync: true,
+    tier: 'normal'
+  },
+  {
+    id: 'S10',
+    name: 'S10: Urgent / Ballistic Reflex Reach (side_guard, 1.2 s)',
+    startPosture: 'side_guard',
+    target: [0.42, -0.10, 0.86],
+    delayS: 0.06,
+    noisePx: 0.25,
+    visionMode: 'binocular',
+    durS: 1.2,
+    waistSync: true,
+    tier: 'reflex',
+    epsM: 0.022
   }
 ];
 const BENCHMARK_CTRL_LABELS = {
-  pg: 'PV-Governor (Proposed)',
+  pvg: '★ PV-Governor (Proposed)',
+  pg: 'Visual-Only 1/e (Ablation)',
   hdap: 'Human-HDA',
   hlsl: 'HLSL',
   governor: 'Governor',
@@ -11157,7 +11302,8 @@ function renderAcademicBenchmarkTable() {
   tbody.innerHTML = filtered.map(r => {
     const isProposed = (r.ctrlKey === 'pvg');
     const rowCls = isProposed ? ' class="active-row"' : '';
-    const errBadge = r.finalErrMm <= 6.0
+    const errTolMm = r.epsMm || 6.0;
+    const errBadge = r.finalErrMm <= errTolMm
       ? `<span class="bench-badge-ok">${r.finalErrMm.toFixed(1)}</span>`
       : `<span class="bench-badge-warn">${r.finalErrMm.toFixed(1)}</span>`;
     const osBadge = r.overshootPct <= 2.5
@@ -11165,10 +11311,13 @@ function renderAcademicBenchmarkTable() {
       : `<span style="color:#8f2d2d;font-weight:700;">${r.overshootPct.toFixed(1)}%</span>`;
     const tsTxt = r.settledWithin ? `${r.mt.toFixed(2)}` : `&gt;${r.durS.toFixed(1)} (N/A)`;
     const auxTxt = `θ=${r.maxWaistDeg >= 0 ? '+' : ''}${r.maxWaistDeg.toFixed(1)}° / B=${r.maxNeckMm.toFixed(1)}mm`;
+    const privTxt = r.ctrlKey === 'pvg'
+      ? 'none (pixels + 4-bit zones)'
+      : (r.ctrlKey === 'pg' ? 'none (pixels + time)' : 'metric 3D, true δ, q');
     return `<tr${rowCls}>
       <td style="font-size:10px;">${r.scenarioShort}</td>
       <td>${r.ctrlLabel}</td>
-      <td style="font-size:10px;">${(r.ctrlKey === 'pvg' || r.ctrlKey === 'pg') ? 'none (pixels + time)' : 'metric 3D, true δ, q'}</td>
+      <td style="font-size:10px;">${privTxt}</td>
       <td>${errBadge}</td>
       <td>${osBadge}</td>
       <td>${tsTxt}</td>
@@ -11233,7 +11382,7 @@ function runAcademicBenchmarkSuiteJS() {
 }
 function __runAcademicBenchmarkSuiteJS() {
   const statusEl = document.getElementById('benchStatus');
-  if (statusEl) statusEl.textContent = 'Computing (5 scenarios × 6 controllers)…';
+  if (statusEl) statusEl.textContent = 'Computing (10 scenarios × 8 controllers)…';
   const tStart = performance.now();
   const snapHead = snapshotHeadWaistState();
   const snapQ0 = Q0.slice();
@@ -11250,31 +11399,37 @@ function __runAcademicBenchmarkSuiteJS() {
   const snapTgtPitch = state.targetPitchDeg;
   const snapTgtYaw = state.targetYawDeg;
   const rows = [];
-  // ready_desk: the hand starts inside both eyes' field of view (retracted_compact sits just below the image)
   const compactQ = (POSTURES.ready_desk || POSTURES.retracted_compact || [0, 20, 95, 0, 25, 0]).map(d => d * DEG);
   try {
-    Q0 = compactQ.slice();
     state.gazeMode = 'mid';
-    state.speedTierName = 'normal';
     state.goalRollDeg = 0;
     state.targetRollDeg = 0;
     state.targetPitchDeg = 0;
     state.targetYawDeg = 0;
     const ctrls = ['pvg', 'pg', 'hdap', 'hlsl', 'governor', 'pid', 'lqr', 'fixed'];
     BENCHMARK_SCENARIOS_JS.forEach(sc => {
+      const spPost = (sc.startPosture && POSTURES[sc.startPosture]) ? POSTURES[sc.startPosture].map(d => d * DEG) : compactQ;
+      Q0 = spPost.slice();
       state.target = sc.target.slice();
       state.delay = sc.delayS;
       state.noisePx = sc.noisePx;
-      state.speed = {
-        vmax: 0.55,
-        maxQd: 1.80,
-        kScale: 1.00,
-        eps: 0.004,
-        phiMin: 0.28,
-        gamma: 0.55,
-        termP: 0.45,
-        dur: sc.durS
-      };
+      if (sc.tier === 'reflex' && typeof SPEED_TIERS !== 'undefined' && SPEED_TIERS.reflex) {
+        const rb = SPEED_TIERS.reflex.base;
+        state.speedTierName = 'reflex';
+        state.speed = { vmax: rb.vmax, maxQd: rb.maxQd, kScale: rb.kScale, eps: rb.eps / 1000.0, phiMin: rb.phiMin, gamma: rb.gamma, termP: rb.termP, dur: sc.durS };
+      } else {
+        state.speedTierName = 'normal';
+        state.speed = {
+          vmax: 0.55,
+          maxQd: 1.80,
+          kScale: 1.00,
+          eps: 0.004,
+          phiMin: 0.28,
+          gamma: 0.55,
+          termP: 0.45,
+          dur: sc.durS
+        };
+      }
       ctrls.forEach(c => {
         state.visionMode = sc.visionMode;
         const sing = (sc.id === 'S3' && (c === 'pid' || c === 'lqr' || c === 'fixed')) ? 'plain_dls' : 'human_wdls';
@@ -11283,9 +11438,10 @@ function __runAcademicBenchmarkSuiteJS() {
         const m = rec.metrics;
         rows.push({
           scenarioId: sc.id,
-          scenarioShort: sc.id + ' (' + sc.visionMode.replace('binocular', 'Binok').replace('mono_left', 'Mono') + ')',
+          scenarioShort: sc.id + ' (' + sc.visionMode.replace('binocular', 'Binok').replace('mono_left', 'Mono') + (sc.tier === 'reflex' ? '/Refl' : '') + ')',
           scenarioName: sc.name,
           durS: sc.durS,
+          epsMm: sc.epsM ? sc.epsM * 1000.0 : 6.0,
           ctrlKey: c,
           ctrlLabel: BENCHMARK_CTRL_LABELS[c] || c,
           finalErrMm: m.finalErrMm,
@@ -12197,8 +12353,8 @@ runAndAnimate();
   const $ = id => document.getElementById(id);
   if (!$('cardPaperPlayer') || typeof ZONE_BENCH_PAPER === 'undefined') return;
   const ZN = { Z1: 'near', Z2: 'middle', Z3: 'limit', Z4: 'unreachable' };
-  const CTRL = ['pg', 'governor', 'fixed', 'pid'];
-  const CL = { pg: '① PV-Governor (Proposed)', governor: '② Oracle 1/e governor (reference)', fixed: '④ Fixed gain P (literature)', pid: '③ PID (literature)' };
+  const CTRL = ['pvg', 'pg', 'governor', 'fixed', 'pid'];
+  const CL = { pvg: '① ★ PV-Governor (Proposed)', pg: '② Visual-Only 1/e (Ablation)', governor: '③ Oracle 1/e governor (reference)', fixed: '④ Fixed gain P (literature)', pid: '⑤ PID (literature)' };
   const PAPER = {
     'binocular|0.06': { pg: [88, 5.3, 2.50], governor: [100, 1.6, 0.84], fixed: [100, 11.5, 0.87], pid: [44, 10.8, 0.60] },
     'binocular|0.15': { pg: [97, 3.2, 2.02], governor: [100, 1.5, 1.08], fixed: [6, 66.3, null], pid: [3, 65.8, null] },
@@ -12259,7 +12415,7 @@ runAndAnimate();
         const mos = R.length ? Math.max(...R.map(r => r.overshootPct)) : null;
         const mt = med(R.filter(r => r.ok).map(r => r.mt));
         const stop = U.length ? 100 * U.filter(r => r.minW >= 1e-3).length / U.length : null;
-        const pu = c === 'pg' ? PAPER_UNR[k] : 0;
+        const pu = (c === 'pg' || c === 'pvg') ? (PAPER_UNR[k] || 0) : 0;
         html += '<tr><td>' + CL[c] + '</td><td>' + R.length + '</td>'
           + '<td>' + (succ === null ? '—' : succ.toFixed(0) + ' %') + ' · <span class="pp-paper">' + (pp[0] === null ? '—' : pp[0] + ' %') + '</span></td>'
           + '<td>' + (mos === null ? '—' : f1(mos) + ' %') + ' · <span class="pp-paper">' + (pp[1] === null ? '—' : pp[1] + ' %') + '</span></td>'
@@ -12291,7 +12447,7 @@ runAndAnimate();
   function buttons() {
     $('ppStart').disabled = P.running; $('ppPause').disabled = !P.running; $('ppStop').disabled = !P.running;
     $('ppSkip').disabled = !(P.running && P.mode !== 'full'); $('ppCsv').disabled = !P.res.length;
-    $('ppPause').innerHTML = P.paused ? '&#9654; Devam' : '&#10074;&#10074; Duraklat';
+    $('ppPause').innerHTML = P.paused ? '&#9654; Resume' : '&#10074;&#10074; Pause';
     document.querySelectorAll('input[name=ppMode]').forEach(x => x.disabled = P.running);
   }
   function step() {
@@ -12309,6 +12465,9 @@ runAndAnimate();
     const out = simJob(j);
     P.cur = { tr: out.tr, row: out.row, j }; P.frameF = 0; P.anim = true;
     state.controller = j.c; state.traj = out.tr; state.frameIdx = 0;
+    if (typeof window.__qwUpdateLiveParamWin === 'function') {
+      window.__qwUpdateLiveParamWin({ runMode: 'Paper Sweep ' + (P.i + 1) + '/' + P.jobs.length + ' (' + j.z + ' T' + (j.i + 1) + ')', ctrl: j.c }, 0);
+    }
     zoneOn(j.z);
     const lab = (j.vm === 'binocular' ? 'two eyes' : 'single eye') + ', ' + Math.round(j.dl * 1000) + ' ms';
     status('Reach <b>' + (P.i + 1) + ' / ' + P.jobs.length + '</b> · zone <b>' + j.z + ' (' + ZN[j.z] + ')</b> · target ' + (j.i + 1) + ' · initial pose #' + (j.i + 1)
@@ -12360,7 +12519,7 @@ runAndAnimate();
     P.paused = !P.paused; buttons();
     if (!P.paused && !P.anim && !P.timer) P.timer = setTimeout(step, 0);
     if (P.paused && P.mode === 'full' && P.timer) { clearTimeout(P.timer); P.timer = null; }
-    if (P.paused) status($('ppStatus').innerHTML.replace(/^(<b>Duraklatıldı\.<\/b> )?/, '<b>Paused.</b> '));
+    if (P.paused) status($('ppStatus').innerHTML.replace(/^(<b>Paused\.<\/b> )?/, '<b>Paused.</b> '));
   });
   $('ppStop').addEventListener('click', () => { if (P.running) finish(false); });
   $('ppSkip').addEventListener('click', () => { if (P.anim) P.frameF = 1e9; });
@@ -12409,15 +12568,19 @@ var MODEL_CAT_LABEL = { this: 'This work', ours: 'Variants and Ablations', lit: 
     lqr: ['LQR', 'LQR — linear quadratic regulator (literature)'], fixed: ['Fixed (P)', 'Fixed gain P — proportional visual servo (literature)'],
     bio: ['Bio-Pulse', 'Bio-Pulse — biomimetic pulse (exploratory model)'] };
   GHOST_MODELS.forEach(m => { if (L[m.id]) { m.short = L[m.id][0]; m.label = L[m.id][1]; } });
+  if (!GHOST_MODEL_MAP.pvg) {
+    const pvg = { id: 'pvg', short: 'PV-Gov. (Proposed)', label: 'PV-Governor — two-phase proprioceptive–visual 1/e speed governor (Proposed)', color: '#c2410c', rgba: 'rgba(194, 65, 12, 0.55)', dash: [8, 3] };
+    GHOST_MODELS.unshift(pvg); GHOST_MODEL_MAP.pvg = pvg;
+  }
   if (!GHOST_MODEL_MAP.pg) {
-    const pg = { id: 'pg', short: 'PV-Gov. (Proposed)', label: 'Visual-Only 1/e Governor — perceptual 1/e speed governor (the proposed model)', color: '#c2410c', rgba: 'rgba(194, 65, 12, 0.55)', dash: [8, 3] };
-    GHOST_MODELS.unshift(pg); GHOST_MODEL_MAP.pg = pg;
+    const pg = { id: 'pg', short: 'Visual-Only 1/e', label: 'Visual-Only 1/e Governor — perceptual 1/e ablation (pixels + timestamps only)', color: '#7c3aed', rgba: 'rgba(124, 58, 237, 0.50)', dash: [4, 4] };
+    GHOST_MODELS.push(pg); GHOST_MODEL_MAP.pg = pg;
   }
   if (typeof BENCHMARK_CTRL_LABELS !== 'undefined') Object.assign(BENCHMARK_CTRL_LABELS, {
-    pg: 'PV-Governor (Proposed)', governor: 'Oracle 1/e governor (reference)', hdap: 'Human-HDA (exploratory model)', hlsl: 'HLSL (exploratory model)',
-    bio: 'Bio-Pulse (exploratory model)', pid: 'PID (literature)', lqr: 'LQR (literature)', fixed: 'Fixed gain P (literature)' });
-  if (state.ghostModels && state.ghostModels.indexOf('pg') < 0 && state.controller !== 'pg') state.ghostModels.unshift('pg');
-  if (state.controller === 'pg') state.ghostModels = ['governor', 'pid'];
+    pvg: '★ PV-Governor (Proposed)', pg: 'Visual-Only 1/e (Ablation)', governor: 'Oracle 1/e governor (variant)', hdap: 'Human-HDA (variant)', hlsl: 'HLSL (variant)',
+    bio: 'Bio-Pulse (variant)', pid: 'Classic PID (baseline)', lqr: 'LQR (baseline)', fixed: 'Fixed gain P (baseline)' });
+  if (state.ghostModels && state.ghostModels.indexOf('pvg') < 0 && state.controller !== 'pvg') state.ghostModels.unshift('pvg');
+  if (state.controller === 'pvg') state.ghostModels = ['pg', 'governor', 'pid'];
 })();
 renderGhostModelBar = function () {
   const bar = document.getElementById('ghostModelBar');
@@ -12636,7 +12799,7 @@ try { renderGhostModelBar(); } catch (e) { }
       GHOST_MODELS.filter(m => (MODEL_CAT[m.id] || 'lit') === cat).forEach(m => {
         const isOn = state.ghostModels.includes(m.id), isPrimary = (m.id === state.controller);
         const btn = document.createElement('button'); btn.type = 'button';
-        btn.className = 'ghost-pill' + (isOn ? ' active' : '') + (isPrimary ? ' is-primary-ctrl' : '') + (m.id === 'pvg' ? ' ours-pill' : '') + (cat === 'old' ? ' old-pill' : '');
+        btn.className = 'ghost-pill' + (isOn ? ' active' : '') + (isPrimary ? ' is-primary-ctrl' : '') + (m.id === 'pvg' ? ' ours-pill' : '');
         btn.dataset.ghostModel = m.id; btn.style.color = (isOn || isPrimary) ? m.color : '#555b64';
         const I = T.info[m.id]; btn.title = I ? (I[0] + ' — ' + I[1]) : m.label;
         const sw = document.createElement('span'); sw.className = 'ghost-swatch'; sw.style.background = 'repeating-linear-gradient(to right, ' + m.color + ' 0 4px, transparent 4px 6px)';
@@ -12661,7 +12824,7 @@ try { renderGhostModelBar(); } catch (e) { }
     const keys = order.filter(k => state.compareResults[k]); if (!keys.length) return;
     tbody.innerHTML = keys.map(k => {
       const m = state.compareResults[k], meta = GHOST_MODEL_MAP[k] || { short: k }, cat = MODEL_CAT[k] || 'lit';
-      return '<tr class="cat-' + cat + (k === state.controller ? ' active-row' : '') + '"><td>' + (k === 'pg' ? '★ ' : '') + meta.short + ' <span class="cat-chip cat-' + cat + '">' + T.groups_short[cat] + '</span></td>'
+      return '<tr class="cat-' + cat + (k === state.controller ? ' active-row' : '') + '"><td>' + (k === 'pvg' ? '★ ' : '') + meta.short + ' <span class="cat-chip cat-' + cat + '">' + T.groups_short[cat] + '</span></td>'
         + '<td>' + m.mt.toFixed(2) + '</td><td>' + m.overshootPct.toFixed(1) + '%</td><td>' + (m.onsetAcc || 0).toFixed(1) + ' m/s²</td>'
         + '<td>' + m.minW.toFixed(3) + '</td><td>' + m.peakTau.toFixed(1) + '</td><td>' + (m.eInitMm || 0).toFixed(1) + '</td>'
         + '<td>' + (m.tCompPct || 0).toFixed(0) + '</td><td>' + (m.visualLoadHz || 100).toFixed(1) + '</td><td>' + (m.pulseEffPct || 0).toFixed(0) + '%</td></tr>';
@@ -12674,74 +12837,13 @@ try { renderGhostModelBar(); } catch (e) { }
   // diagram button on the 3D scene
   const sb = document.getElementById('btnSceneDiagram');
   if (sb) sb.addEventListener('click', e => { e.stopPropagation(); const h = document.getElementById('btnFloatDiagram'); if (h) h.click(); });
-
-  // ---------- purpose modal with animation ----------
-  const MD = T.modal;
-  const ov = document.createElement('div'); ov.id = 'qwPurpose'; ov.setAttribute('role', 'dialog');
-  ov.innerHTML = '<div class="box"><h2>🎯 ' + MD.title + '</h2><p class="lead">' + MD.lead + '</p>'
-    + '<canvas id="qwPurposeCv" width="1720" height="600"></canvas>'
-    + '<div class="steps">' + MD.steps.map((s, i) => '<div class="step" data-i="' + i + '"><span class="ic">' + s[0] + '</span><b>' + (i + 1) + '. ' + s[1] + '</b>' + s[2] + '</div>').join('') + '</div>'
-    + '<div class="cols"><div><h3>' + MD.why_t + '</h3><ul>' + MD.why.map(w => '<li>' + w + '</li>').join('') + '</ul></div><div><h3>' + MD.now_t + '</h3><p style="margin:0">' + MD.now + '</p></div></div>'
-    + '<div class="acts"><button class="rp">' + MD.replay + '</button><button class="go">' + MD.try_btn + '</button><button class="cl">' + MD.close + '</button></div></div>';
-  document.body.appendChild(ov);
-  const cv = ov.querySelector('canvas') || document.getElementById('qwPurposeCv'); if (!cv || !cv.getContext) return; const ctx = cv.getContext('2d');
-  // e'(t) = -k e(t - d), d = 1 (time in units of the delay); history e = 1
-  function sim(kd) { const h = 1 / 120, lag = 120, n = 9 * 120, e = new Array(n + lag).fill(1);
-    for (let i = lag; i < n + lag - 1; i++) e[i + 1] = e[i] - h * kd * e[i - lag]; return e; }
-  const EA = sim(1.2), EB = sim(1 / Math.E), LAG = 120;
-  let f = 0, raf = null, stepT = null;
-  const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function lane(y, E, label, col, i) {
-    const W = cv.width, x0 = 150, x1 = Math.round(W * 0.58), X = e => Math.min(W - 60, x0 + (1 - e) * (x1 - x0));
-    ctx.fillStyle = '#1f2937'; ctx.font = '600 30px Inter, system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillText(label, 40, y - 78);
-    ctx.strokeStyle = '#e5e1da'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(W - 70, y); ctx.stroke();
-    ctx.fillStyle = 'rgba(220,38,38,.08)'; ctx.fillRect(x1, y - 46, W - 70 - x1, 92);
-    ctx.strokeStyle = '#e0a04a'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(x1, y, 30, 0, 7); ctx.stroke();
-    ctx.fillStyle = '#9a6a1f'; ctx.font = '500 22px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(MD.target, x1, y + 62);
-    // trail
-    ctx.strokeStyle = col; ctx.globalAlpha = .35; ctx.lineWidth = 5; ctx.beginPath();
-    for (let j = Math.max(LAG, i - 160); j <= i; j += 2) { const xx = X(E[j]); if (j === Math.max(LAG, i - 160)) ctx.moveTo(xx, y); else ctx.lineTo(xx, y); } ctx.stroke(); ctx.globalAlpha = 1;
-    // delayed view (what the camera reports)
-    const xg = X(E[Math.max(0, i - LAG)]);
-    ctx.fillStyle = 'rgba(47,95,167,.28)'; ctx.beginPath(); ctx.arc(xg, y, 22, 0, 7); ctx.fill();
-    ctx.fillStyle = '#2f5fa7'; ctx.font = '500 20px Inter, sans-serif'; ctx.fillText('👁 ' + MD.ghost, xg, y - 34);
-    const xh = X(E[i]); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(xh, y, 24, 0, 7); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.font = '700 22px Inter, sans-serif'; ctx.fillText('✋', xh, y + 8);
-    if (xh > x1 + 6) { ctx.fillStyle = '#b91c1c'; ctx.font = '800 28px Inter, sans-serif'; ctx.textAlign = 'right'; ctx.fillText('⚠ ' + MD.over, W - 70, y - 78); ctx.textAlign = 'center'; }
-  }
-  function draw() {
-    const i = Math.min(EA.length - 1, LAG + f);
-    ctx.clearRect(0, 0, cv.width, cv.height); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height);
-    lane(170, EA, MD.lane_a, '#8f2d2d', i); lane(450, EB, MD.lane_b, '#c2410c', i);
-    ctx.fillStyle = '#e5e1da'; ctx.fillRect(40, cv.height - 22, cv.width - 80, 8);
-    ctx.fillStyle = '#c2410c'; ctx.fillRect(40, cv.height - 22, (cv.width - 80) * (i - LAG) / (EA.length - 1 - LAG), 8);
-  }
-  function loop() { f += 2; draw(); if (LAG + f >= EA.length - 1) { raf = setTimeout(() => { f = 0; loop(); }, 1600); return; } raf = requestAnimationFrame(loop); }
-  function startAnim() { stopAnim(); f = reduce ? EA.length : 0; if (reduce) { draw(); } else loop();
-    const steps = ov.querySelectorAll('.step'); let k = 0; if (!steps.length) return; steps.forEach(s => s.classList.remove('on')); steps[0].classList.add('on');
-    stepT = setInterval(() => { steps.forEach(s => s.classList.remove('on')); k = (k + 1) % steps.length; steps[k].classList.add('on'); }, 1800); }
-  function stopAnim() { if (raf) { cancelAnimationFrame(raf); clearTimeout(raf); raf = null; } if (stepT) { clearInterval(stepT); stepT = null; } }
-  function openP() { ov.classList.add('open'); startAnim(); }
-  function closeP() { ov.classList.remove('open'); stopAnim(); }
-  ov.addEventListener('click', e => { if (e.target === ov) closeP(); });
-  ov.querySelector('.cl').onclick = closeP; ov.querySelector('.rp').onclick = startAnim;
-  ov.querySelector('.go').onclick = () => {
-    closeP();
-    const s = document.getElementById('selController'); if (s) { s.value = 'pvg'; s.dispatchEvent(new Event('change', { bubbles: true })); s.dispatchEvent(new Event('input', { bubbles: true })); }
-    state.controller = 'pvg';
-    try { renderGhostModelBar(); } catch (e) { }
-    const run = document.getElementById('btnRunReach'); if (run) run.click();
-    const sc = document.getElementById('pwScene'); if (sc) sc.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  };
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && ov.classList.contains('open')) closeP(); });
-  const pb = document.getElementById('btnPurpose'); if (pb) pb.addEventListener('click', openP);
 })();
 </script>
 
 <script>
 // ===== R6: naming, paper-experiment hub, delay sweep, correct in-view flags, animated project story =====
 (function R6() {
-  const L = {"groups": {"this": "Proposed Model: PV-Governor", "var": "Variants and Ablations", "lit": "Baselines"}, "short_tag": {"this": "PROPOSED", "var": "VARIANT", "lit": "BASELINE"}, "names": {"pvg": ["PV-Governor", "PV-Governor — two-phase proprioceptive–visual 1/e governor (Proposed)"], "pg": ["Visual-Only 1/e", "Visual-Only 1/e Governor (Ablation)"], "governor": ["Oracle 1/e", "Oracle 1/e Governor (Variant)"], "hlsl": ["HLSL", "HLSL (Variant)"], "hdap": ["HDA", "HDA (Variant)"], "bio": ["Bio-Pulse", "Bio-Pulse (Variant)"], "pid": ["PID", "PID (Baseline)"], "lqr": ["LQR", "LQR (Baseline)"], "fixed": ["Fixed (P)", "Fixed-Gain P (Baseline)"]}, "colors": ["#c2410c", "#1e3a8a", "#6b7280", "#0f766e", "#7c3aed"], "delay_note": "<div style=\"font-size:11.5px;color:#6b6258\">This sweep runs on the human-like arm in the browser. The grey “paper” values come from Table 7 of the paper, i.e. the Python experiment on the <b>six-axis arm</b>: the arms differ, so the numbers are not expected to match; compare the <b>trend</b> (who overshoots and who stays safe as the delay grows).</div>", "strip": {"show": "Show card", "stop": "■ Stop", "next": "next:", "label": {"delay": "Delay sweep", "w60": "Workspace, set A", "w150m": "Workspace, set B", "full": "Workspace, full protocol"}}, "charts": {"ett": {"xlab": "Time in units of the delay (t/δ)", "ylab": "Remaining gap e(t)/e₀", "xticks": [0, 2, 4, 6, 8, 10, 12], "yticks": [-0.8, -0.4, 0, 0.4, 0.8, 1], "ymin": -0.85, "ymax": 1.05, "zero": true, "xmin": 0, "xmax": 12, "series": [{"kd": 0.2, "color": "#0f766e", "tag": "kδ = 0.2", "label": "kδ = 0.2 — small gain: never overshoots but approaches very slowly", "pts": [], "lx": 6.0, "dy": -26}, {"kd": 0.36787944117144233, "color": "#c2410c", "tag": "kδ = 1/e", "label": "kδ = 1/e ≈ 0.37 — the fastest approach that never overshoots (Visual-Only 1/e Governor picks this value)", "pts": [], "w": 7, "lx": 2.4, "dy": -24}, {"kd": 0.6, "color": "#2f5fa7", "tag": "kδ = 0.6", "label": "kδ = 0.6 — a little above the bound: the hand overshoots slightly, then comes back", "pts": [], "dash": [14, 8], "dy": 26, "lx": 3.0}, {"kd": 1.2, "color": "#6b7280", "tag": "kδ = 1.2", "label": "kδ = 1.2 — three times the bound: the hand overshoots and oscillates", "pts": [], "lx": 1.8, "dy": 30}]}, "os_delay": {"xlab": "Visual delay (ms)", "ylab": "Maximum overshoot (%), log scale", "logy": true, "ymin": 0.4, "ymax": 400, "yticks": [0.5, 1, 2, 5, 10, 20, 50, 100, 200], "xticks": [30, 60, 100, 150, 200], "markers": true, "xmin": 30, "xmax": 200, "series": [{"label": "① PV-Governor (Proposed)", "tag": "", "color": "#c2410c", "pts": [[30, 3.5], [60, 2.8], [100, 2.0], [150, 0.9], [200, 0.6]], "dy": 0, "w": 7}, {"label": "② Oracle 1/e governor (reference)", "tag": "", "color": "#1e3a8a", "pts": [[30, 18.6], [60, 9.9], [100, 5.3], [150, 3.7], [200, 3.0]], "dy": 0}, {"label": "③ PID tuned at 30 ms (literature)", "tag": "", "color": "#6b7280", "pts": [[30, 29.7], [60, 53.3], [100, 134.8], [150, 211.1], [200, 250.7]], "dy": -14}, {"label": "④ Fixed gain P tuned at 30 ms (literature)", "tag": "", "color": "#0f766e", "pts": [[30, 29.7], [60, 53.7], [100, 135.0], [150, 212.5], [200, 251.1]], "dy": 18, "dash": [14, 8]}, {"label": "⑤ Fixed gain P retuned for this arm, k = 1.5 (literature)", "tag": "", "color": "#7c3aed", "pts": [[30, 4.6], [60, 4.9], [100, 5.2], [150, 5.6], [200, 6.0]], "dy": -10, "dash": [6, 6]}]}, "succ_delay": {"xlab": "Visual delay (ms)", "ylab": "Success (%)", "ymin": 0, "ymax": 105, "yticks": [0, 20, 40, 60, 80, 100], "xticks": [30, 60, 100, 150, 200], "markers": true, "xmin": 30, "xmax": 200, "series": [{"label": "① PV-Governor (Proposed)", "tag": "", "color": "#c2410c", "pts": [[30, 100], [60, 100], [100, 100], [150, 100], [200, 92]], "dy": 0, "w": 7}, {"label": "② Oracle 1/e governor (reference)", "tag": "", "color": "#1e3a8a", "pts": [[30, 92], [60, 100], [100, 100], [150, 100], [200, 100]], "dy": -14}, {"label": "③ PID tuned at 30 ms (literature)", "tag": "", "color": "#6b7280", "pts": [[30, 83], [60, 58], [100, 17], [150, 0], [200, 0]], "dy": -12}, {"label": "④ Fixed gain P tuned at 30 ms (literature)", "tag": "", "color": "#0f766e", "pts": [[30, 83], [60, 67], [100, 17], [150, 0], [200, 0]], "dy": 16, "dash": [14, 8]}, {"label": "⑤ Fixed gain P retuned for this arm, k = 1.5 (literature)", "tag": "", "color": "#7c3aed", "pts": [[30, 100], [60, 100], [100, 100], [150, 100], [200, 100]], "dy": 20, "dash": [6, 6]}]}, "fps_os": {"xlab": "Camera frame rate (frames per second, fps)", "ylab": "Maximum overshoot (%)", "ymin": 0, "ymax": 36, "yticks": [0, 5, 10, 15, 20, 25, 30, 35], "xticks": [0, 1, 2, 3, 4], "xtl": ["15", "30", "60", "100", "200"], "markers": true, "xmin": 0, "xmax": 4, "series": [{"label": "PV-Governor (Proposed), 60 ms visual delay", "tag": "60 ms", "color": "#c2410c", "pts": [[0, 31.9], [1, 6.6], [2, 7.0], [3, 2.6], [4, 3.6]], "dy": 0, "w": 7}, {"label": "PV-Governor (Proposed), 150 ms visual delay", "tag": "150 ms", "color": "#1e3a8a", "pts": [[0, 34.0], [1, 6.1], [2, 6.6], [3, 0.8], [4, 2.6]], "dy": 18, "dash": [14, 8]}]}, "fps_succ": {"xlab": "Camera frame rate (frames per second, fps)", "ylab": "Success (%)", "ymin": 0, "ymax": 105, "yticks": [0, 20, 40, 60, 80, 100], "xticks": [0, 1, 2, 3, 4], "xtl": ["15", "30", "60", "100", "200"], "markers": true, "xmin": 0, "xmax": 4, "series": [{"label": "PV-Governor (Proposed), 60 ms visual delay", "tag": "60 ms", "color": "#c2410c", "pts": [[0, 79], [1, 100], [2, 100], [3, 100], [4, 100]], "dy": 0, "w": 7}, {"label": "PV-Governor (Proposed), 150 ms visual delay", "tag": "150 ms", "color": "#1e3a8a", "pts": [[0, 50], [1, 100], [2, 100], [3, 96], [4, 100]], "dy": 18, "dash": [14, 8]}]}, "fps_k": {"xlab": "Camera frame rate (frames per second, fps)", "ylab": "Chosen gain k (1/s)", "ymin": 0, "ymax": 3.2, "yticks": [0, 0.5, 1, 1.5, 2, 2.5, 3], "xticks": [0, 1, 2, 3, 4], "xtl": ["15", "30", "60", "100", "200"], "markers": true, "xmin": 0, "xmax": 4, "series": [{"label": "PV-Governor (Proposed), 60 ms visual delay", "tag": "60 ms", "color": "#c2410c", "pts": [[0, 1.13], [1, 1.81], [2, 2.43], [3, 2.45], [4, 2.83]], "dy": 0, "w": 7}, {"label": "PV-Governor (Proposed), 150 ms visual delay", "tag": "150 ms", "color": "#1e3a8a", "pts": [[0, 0.88], [1, 1.25], [2, 1.52], [3, 1.53], [4, 1.67]], "dy": 18, "dash": [14, 8]}]}, "pred_obs": {"xlab": "Experiment (Table 9)", "ylab": "Maximum overshoot (%)", "ymin": 0, "ymax": 50, "yticks": [0, 10, 20, 30, 40, 50], "xticks": [0, 1, 2, 3, 4, 5, 6], "xtl": ["ND 60", "ND 150", "H 30", "H 60", "H 100", "H 150", "H 200"], "xmin": -0.5, "xmax": 6.5, "series": [{"label": "Predicted by the theory (no number fitted to the simulator)", "tag": "predicted", "color": "#1e3a8a", "pts": [[0, 12.2], [1, 46.7], [2, 0.5], [3, 1.9], [4, 4.1], [5, 6.5], [6, 8.5]], "dy": 0, "noline": true, "dx": -9}, {"label": "Measured in the simulator", "tag": "measured", "color": "#c2410c", "pts": [[0, 11.6], [1, 41.9], [2, 3.9], [3, 3.7], [4, 3.3], [5, 3.0], [6, 2.5]], "dy": 22, "noline": true, "dx": 9}]}}, "hub": {"title": "📊 The paper’s experiments — all in one place", "lead": "Below are <b>all the comparisons</b> reported in the paper. Each one shows what is tested, the results table, a chart with numbered lines and how to read it. The <b>number</b> of a line is the number in the table: ① is always <b>PV-Governor (Proposed)</b>. Experiments that run in the browser have a <b>▶</b> button; the arm really moves in the 3D scene and the results build up next to the paper’s values. The others use the Python simulation of the six-axis arm; the command that produces them is given.", "run_all": "▶ Run every browser experiment in turn", "run_delay": "▶ Delay sweep (120 reaches)", "run_a": "▶ Workspace, set A (48)", "run_b": "▶ Workspace, set B — one eye (48)", "run_full": "▶ Full protocol (1728 + 576, no animation)", "run_hint": "While running, an orange progress strip appears at the top of the page; you can stop there or jump to the results card.", "read": "How to read it:", "run_this": "Run this experiment in the browser", "python": "This experiment uses the Python simulation. Command or raw data:", "btn_tip": "Open all the paper’s experiments: tables, numbered charts and batch runs in the browser", "header_btn": "📊 Paper experiments"}, "exps": [{"id": "D1", "title": "Main comparison: who stays safe as the delay grows?", "src": "Paper Table 7 · six-axis arm · 12 targets × 2 seeds", "what": "The same 12 targets are tried at five delays (30–200 ms) with five controllers. Cell: success / maximum overshoot / median movement time. ① PV-Governor (Proposed); ② Oracle 1/e governor (reference); ③ PID tuned at 30 ms (literature); ④ Fixed gain P tuned at 30 ms (literature); ⑤ Fixed gain P retuned for this arm, k = 1.5 (literature)", "chart": "os_delay", "table": {"h": ["Delay", "①", "②", "③", "④", "⑤"], "r": [{"c": ["30 ms", "100 % / 3.5 % / 1.06 s", "92 % / 18.6 % / 3.71 s", "83 % / 29.7 % / 4.50 s", "83 % / 29.7 % / 4.50 s", "100 % / 4.6 % / 1.53 s"]}, {"c": ["60 ms", "100 % / 2.8 % / 1.30 s", "100 % / 9.9 % / 0.42 s", "58 % / 53.3 % / 4.84 s", "67 % / 53.7 % / 4.81 s", "100 % / 4.9 % / 1.50 s"]}, {"c": ["100 ms", "100 % / 2.0 % / 1.67 s", "100 % / 5.3 % / 0.61 s", "17 % / 134.8 % / —", "17 % / 135.0 % / —", "100 % / 5.2 % / 1.40 s"]}, {"c": ["150 ms", "100 % / 0.9 % / 2.12 s", "100 % / 3.7 % / 0.96 s", "0 % / 211 % / —", "0 % / 213 % / —", "100 % / 5.6 % / 1.31 s"]}, {"c": ["200 ms", "92 % / 0.6 % / 2.40 s", "100 % / 3.0 % / 1.27 s", "0 % / 251 % / —", "0 % / 251 % / —", "100 % / 6.0 % / 1.12 s"]}]}, "read": "Look first at ①, the thick orange line: below 4 % at every delay. ③ grey and ④ green dashed (classical laws tuned at 30 ms and frozen) climb to 135–251 % beyond 100 ms; the table shows that they hardly ever settle there. ② navy (same 1/e bound, but given the true delay) overshoots 18.6 % at 30 ms because it ignores the servo lag and the averaging. ⑤ purple dashed is the fixed gain retuned for this arm: equally reliable and, beyond 60 ms, faster. The price of ① is time: at 60–200 ms it takes 1.9–3.1 times longer than ②.", "run": "delay", "cmd": "python scripts/run_v5.py"}, {"id": "D2", "title": "What carries the safety? (ablation)", "src": "Paper Table 8 · 12 targets", "what": "Parts of Visual-Only 1/e Governor are removed one at a time. Cell: maximum overshoot / median time / success.", "table": {"h": ["Variant", "60 ms", "150 ms"], "r": [{"ours": true, "c": ["① Full law (the proposed model)", "2.8 % / 1.30 s / 100 %", "0.9 % / 2.12 s / 100 %"]}, {"c": ["No averaging (n = 1)", "5.6 % / 1.24 s / 100 %", "5.0 % / 1.99 s / 100 %"]}, {"c": ["Update the Jacobian during the reach (Broyden)", "33.8 % / 0.84 s / 100 %", "9.5 % / 1.39 s / 92 %"]}, {"c": ["Delay term removed", "11.5 % / 0.88 s / 100 %", "41.9 % / 0.80 s / 100 %"]}, {"c": ["Nominal 200 ms instead of the identified lag", "0.2 % / 2.77 s / 83 %", "0.0 % / 3.24 s / 75 %"]}]}, "read": "Removing the delay term raises overshoot to 42 %: that term carries the safety. Updating the Jacobian on the way speeds things up but breaks safety. Over-estimating the lag never overshoots but leaves a quarter of the reaches unfinished.", "cmd": "python scripts/run_v5.py"}, {"id": "D3", "title": "Does the theory predict the result?", "src": "Paper Table 9", "what": "The gain multiplier of each removed part follows from the formula, and the overshoot it implies is compared with the measured one. ND: no delay term; H: delay reported at half; number: delay (ms).", "chart": "pred_obs", "table": {"h": ["Experiment", "Gain ×", "Predicted", "Measured"], "r": [{"c": ["No delay term, 60 ms", "1.65", "12.2 %", "11.6 %"]}, {"c": ["No delay term, 150 ms", "2.64", "46.7 %", "41.9 %"]}, {"c": ["Half-reported delay, 30 ms", "1.14", "0.5 %", "3.9 %"]}, {"c": ["Half-reported delay, 60 ms", "1.25", "1.9 %", "3.7 %"]}, {"c": ["Half-reported delay, 100 ms", "1.36", "4.1 %", "3.3 %"]}, {"c": ["Half-reported delay, 150 ms", "1.45", "6.5 %", "3.0 %"]}, {"c": ["Half-reported delay, 200 ms", "1.53", "8.5 %", "2.5 %"]}]}, "read": "Blue dots (1) are the theory, orange dots (2) the simulator. In the first two experiments the dots almost coincide: the theory said 12 % and 47 %, the measurement gave 12 % and 42 %. With a half-reported delay the measured overshoot stays at 2.5–3.9 %, because the delay is only one of the four parts of the effective delay.", "cmd": "python scripts/verify_margin_theory.py"}, {"id": "D4", "title": "What if the robot changes?", "src": "Paper Table 10 · 8 targets", "what": "The joint servo is slowed (10 → 5 rad/s) or sped up (30 rad/s); the fixed gain is not retuned. Cell: success / maximum overshoot / median time.", "table": {"h": ["Servo, delay", "① the proposed model", "⑤ k = 1.5"], "r": [{"c": ["5 rad/s, 60 ms", "100 % / 6.4 % / 1.84 s", "88 % / 11.5 % / 1.95 s"]}, {"c": ["5 rad/s, 150 ms", "100 % / 3.8 % / 2.62 s", "75 % / 14.4 % / 3.21 s"]}, {"c": ["10 rad/s, 60 ms", "100 % / 1.8 % / 1.67 s", "100 % / 4.9 % / 1.42 s"]}, {"c": ["10 rad/s, 150 ms", "100 % / 0.7 % / 2.43 s", "100 % / 5.6 % / 1.25 s"]}, {"c": ["30 rad/s, 60 ms", "100 % / 2.7 % / 1.10 s", "100 % / 1.9 % / 1.42 s"]}, {"c": ["30 rad/s, 150 ms", "100 % / 1.7 % / 1.78 s", "100 % / 2.4 % / 1.25 s"]}]}, "read": "When the servo slows, the tuned fixed gain fails on a quarter of the reaches and overshoots up to 14 %. Visual-Only 1/e Governor repeats its 2.6 s self-identification, learns the new servo lag (75 ms) and succeeds on all. Its advantage is not speed but staying safe without retuning.", "cmd": "python scripts/run_v5_robustness.py"}, {"id": "D5", "title": "A second arm: the human-like arm", "src": "Paper Table 11 · 48 reaches", "what": "Human-like arm with trunk, shoulder, elbow and wrist joints; cameras above and behind the shoulder.", "table": {"h": ["Controller", "Success (95 % CI)", "Max / mean overshoot", "Median time"], "r": [{"ours": true, "c": ["① PV-Governor (Proposed)", "44/48 (80–97 %)", "2.7 % / 0.8 %", "1.37 s"]}, {"c": ["② Oracle 1/e governor (reference)", "48/48 (93–100 %)", "21.8 % / 5.6 %", "0.69 s"]}, {"c": ["⑤ Fixed k = 1.5 (tuned on the first arm)", "48/48 (93–100 %)", "3.6 % / 1.7 %", "1.36 s"]}]}, "read": "① again overshoots least. All four failures are slow approaches ending 6–7.5 mm short; in two of them the elbow hit its joint limit.", "cmd": "python scripts/run_v5_robustness.py"}, {"id": "D6", "title": "When the eye does not look continuously (intermittent gaze)", "src": "Paper Table 12 · 24 reaches", "what": "The cameras are blind for 0.34 s of every 0.62 s (like the saccades of a human eye).", "table": {"h": ["Controller", "60 ms", "150 ms"], "r": [{"ours": true, "c": ["① Visual-Only 1/e Governor + forward model (the proposed model)", "92 % / 3.1 % / 2.57 s", "75 % / 0.9 % / 2.85 s"]}, {"c": ["Visual-Only 1/e Governor, hold only", "96 % / 32.1 % / 2.11 s", "92 % / 9.1 % / 2.59 s"]}, {"c": ["② Oracle 1/e governor (reference)", "100 % / 68.9 % / 5.85 s", "100 % / 20.4 % / 1.90 s"]}, {"c": ["⑤ Fixed k = 1.5", "75 % / 20.5 % / 4.97 s", "79 % / 20.3 % / 5.16 s"]}]}, "read": "With gaps in vision ② overshoots up to 69 %. ① predicts where the hand goes from its own commands while blind (forward model) and stays below 3.1 %. The price is 75 % success at 150 ms.", "cmd": "python scripts/run_v5_robustness.py"}, {"id": "D7", "title": "One eye", "src": "Paper §8.7 · 12 targets, 60 ms", "what": "With one camera depth is read from the apparent size ratio of hand and target (r₀).", "table": {"h": ["Error in r₀", "Success", "Median final error", "Max overshoot"], "r": [{"ours": true, "c": ["0 %", "100 %", "0.4 mm", "2.1 %"]}, {"c": ["5 %", "0 %", "46 mm", "79 %"]}, {"c": ["10 %", "0 %", "88 mm", "151 %"]}, {"c": ["28 %", "0 %", "211 mm", "358 %"]}]}, "read": "With the right size ratio one eye is enough. If it is 5 % wrong the model goes safely, but to the wrong depth: the 1/e law protects against overshoot caused by delay, not against a biased sensor.", "cmd": "reports/v6_mono_size_prior.jsonl"}, {"id": "D8", "title": "If the delay is mis-measured", "src": "Paper §8.8 · 24 reaches", "what": "The timestamps report half the true delay.", "table": {"h": ["Delay", "Success", "Max overshoot", "Median time"], "r": [{"c": ["30 ms", "100 %", "3.9 %", "0.94 s"]}, {"c": ["60 ms", "100 %", "3.7 %", "1.02 s"]}, {"c": ["100 ms", "100 %", "3.3 %", "1.17 s"]}, {"c": ["150 ms", "100 %", "3.0 %", "1.36 s"]}, {"c": ["200 ms", "100 %", "2.5 %", "1.52 s"]}]}, "read": "Even with half the delay reported no reach fails and overshoot stays below 4 %, because the gain rises only 1.14–1.53 times, not 2 times.", "cmd": "python scripts/run_v5.py"}, {"id": "D9", "title": "No joint sensor: look, pulse, brake", "src": "Paper Table 13 · 12 targets", "what": "The motor only gets a speed command, no joint angle is read; a brake holds when stopped. Cell: share of reaches ending within 5 mm / maximum overshoot.", "table": {"h": ["Drive, delay", "Look–pulse–brake (the proposed model)", "Without drift learning", "Continuous law"], "r": [{"c": ["Stiff drive, 60 ms", "83 % / 9.2 %", "0 % / 32.9 %", "0 % / 60.7 %"]}, {"c": ["Stiff drive, 150 ms", "92 % / 7.6 %", "0 % / 33.2 %", "0 % / 112.7 %"]}, {"c": ["Weak drive, 60 ms", "58 % / 42.6 %", "0 % / 103.3 %", "0 % / 211.3 %"]}, {"c": ["Weak drive, 150 ms", "58 % / 42.9 %", "0 % / 103.1 %", "0 % / 365.4 %"]}]}, "read": "With a stiff drive 83–92 % of reaches end within 5 mm without any joint sensor. Learning the drift is essential; with a weak drive success falls to 58 %.", "cmd": "python scripts/run_v6_encoderless.py"}, {"id": "D10", "title": "Randomised workspace (independent test)", "src": "Paper Table 14 · human-like arm in the browser · 1728 + 576 reaches", "what": "The reachable volume is split into four shells (Z1 near, Z2 middle, Z3 boundary, Z4 unreachable). Each target is tried with four controllers and the same noise. Cell: success / maximum overshoot / median time.", "table": {"h": ["Condition", "①", "②", "④", "③"], "r": [{"c": ["Two eyes, 60 ms", "88 % / 5.3 % / 2.50 s", "100 % / 1.6 % / 0.81 s", "100 % / 11.5 % / 0.80 s", "44 % / 10.8 % / 0.59 s"]}, {"c": ["Two eyes, 150 ms", "97 % / 3.2 % / 2.02 s", "100 % / 1.5 % / 1.06 s", "6 % / 66.3 % / —", "3 % / 65.8 % / —"]}, {"c": ["One eye, 60 ms", "91 % / 8.4 % / 2.37 s", "99 % / 97.0 % / 0.92 s", "99 % / 83.9 % / 0.85 s", "31 % / 81.6 % / 0.76 s"]}, {"c": ["One eye, 150 ms", "99 % / 3.7 % / 2.02 s", "100 % / 114.3 % / 1.21 s", "0 % / 125.9 % / —", "0 % / 124.9 % / —"]}]}, "read": "With two eyes ② is faster and more reliable. With one eye the metric laws overshoot 84–126 % while ① stays below 8.4 %. On unreachable targets ① stops before stretching the arm into a singularity (94–100 % of reaches); the others never stop.", "run": "w60", "cmd": ""}, {"id": "D11", "title": "Does reaching get better with a faster camera (fps)?", "src": "New experiment · reports/v8_framerate.md · 480 reaches", "what": "Six-axis arm, 12 targets × 2 seeds; camera and control rate 15, 30, 60, 100, 200 fps; visual delay 60 and 150 ms. Self-identification is repeated at every rate.", "chart": "fps_os", "table": {"h": ["fps", "Identified servo lag L", "k (1/s), 60 / 150 ms", "Success, 60 / 150 ms", "Max overshoot, 60 / 150 ms", "Median time, 60 / 150 ms"], "r": [{"c": ["15", "0 ms", "1.13 / 0.88", "79 % / 50 %", "31.9 % / 34.0 %", "2.73 / 2.13 s"]}, {"c": ["30", "10 ms", "1.81 / 1.25", "100 % / 100 %", "6.6 % / 6.1 %", "1.00 / 1.32 s"]}, {"c": ["60", "25 ms", "2.43 / 1.52", "100 % / 100 %", "7.0 % / 6.6 %", "0.88 / 0.97 s"]}, {"c": ["100", "50 ms", "2.45 / 1.53", "100 % / 96 %", "2.6 % / 0.8 %", "1.38 / 2.18 s"]}, {"c": ["200", "50 ms", "2.83 / 1.67", "100 % / 100 %", "3.6 % / 2.6 %", "0.72 / 1.04 s"]}]}, "read": "Yes, but only up to a point. At 15 fps one frame lasts 67 ms; the robot cannot see its own 50 ms servo lag, picks too high a gain and overshoots 32–34 %. From 30 fps on every reach succeeds. The lowest overshoot comes at 100–200 fps, where the servo lag is identified correctly. Going from 100 to 200 fps changes little, because most of the effective delay is image delay and servo lag, which do not shrink with the frame rate.", "cmd": "python scripts/run_v8_framerate.py"}], "story": {"title": "The purpose of this project — in 8 short chapters", "prev": "Back", "next": "Next", "replay": "Replay the animation", "try_btn": "Evaluate PV-Governor in the simulator", "fog_a": "A driver who drives fast although the view is late", "fog_b": "A driver who slows down according to the delay (1/e rule)", "obstacle": "obstacle", "seen": "what the driver sees (late)", "crash": "CRASH", "lane_a": "A controller that ignores the delay (kδ = 1.2)", "lane_b": "PV-Governor (Proposed), kδ = 1/e", "target": "target", "ghost": "what the camera sees (delayed)", "over": "TARGET EXCEEDED", "deff_title": "Effective delay: four parts add up (60 ms visual delay)", "deff_parts": [["image delay δ_obs", 60, "#2f5fa7"], ["servo lag L", 50, "#0f766e"], ["8-frame average", 35, "#7c3aed"], ["half a frame", 5, "#c2410c"]], "ch": [{"short": "Problem", "title": "The problem: the robot sees the world a little late", "html": "<p class=\"big\">We want to move a robot arm to a target <b>using only what two cameras see</b>. The difficulty: the camera image always reaches the robot <b>a little late</b> (0.03–0.2 s).</p><p><b>The foggy-road analogy.</b> Imagine you can only see the road as it was a few seconds ago. You learn <b>late</b> how close you are to the obstacle. In the animation two drivers start together. The pale blue car is where the driver currently sees himself (late).</p><canvas class=\"fog\" width=\"1500\" height=\"420\"></canvas><ol class=\"qw-steps\"><li><b>Driver 1</b> ignores the delay. In the late picture the obstacle is still far, so he drives fast; when the picture catches up he is already on it: <b>crash</b>.</li><li><b>Driver 2</b> approaches more slowly the more delayed his view is. He arrives without hitting it, in the shortest possible time.</li></ol><p>For a robot arm, “crashing” means moving the hand <b>past the target</b>: knocking over a cup, hitting a part or a person. The aim of this project is to give the robot the behaviour of driver 2 <b>with an exact number</b>.</p>"}, {"short": "The 1/e rule", "title": "The rule: gain × delay = 1/e", "html": "<p class=\"big\">Every second we close a fixed share of the remaining gap. That share is the <b>gain k</b>. The rule: <b>k = (1/e) / δ</b>, where δ is the delay and e = 2.718… (Euler’s number), 1/e ≈ 0.37.</p><p>Twice the delay means half the gain: the robot approaches at half the speed. Example: for δ = 0.15 s, k = 0.37 / 0.15 ≈ 2.45; the hand moves at about 2.45 times the remaining gap per second, and slows down as the gap shrinks.</p><canvas class=\"qw-cv\" width=\"1500\" height=\"560\" data-chart=\"ett\"></canvas><div class=\"leg\" data-leg=\"ett\"></div><div class=\"qw-read\"><b>How to read the chart, step by step</b><ol><li>The horizontal axis is time in units of the delay: “2” means two delays.</li><li>The vertical axis is the remaining gap: 1 at the start, 0 at the target. <b>A line below 0 means the hand has passed the target.</b></li><li><b>Line 1, green</b> (kδ = 0.2) never goes below 0 but has not arrived even after 12 delays: safe but very slow.</li><li><b>Line 2, thick orange</b> (kδ = 1/e) is <b>the fastest</b> of the lines that never go below 0. Visual-Only 1/e Governor uses exactly this value.</li><li><b>Line 3, blue dashed</b> (kδ = 0.6) is a little above the bound: near 2 it dips slightly below 0 (small overshoot), then comes back.</li><li><b>Line 4, grey</b> (kδ = 1.2) is three times the bound: it drops to −0.7 and swings up and down. The hand passes the target again and again.</li></ol></div><p class=\"note\">This bound has been known since the 1950s. What is new is that the robot computes it from what it measures itself, and that in the real loop, sampled 100 times per second, it stays within 1.2 % of the exact bound.</p>"}, {"short": "Proposed model", "title": "PV-Governor (Proposed): uses only what it sees", "html": "<p class=\"big\">Robots are usually given four things “for free” by the simulator: joint angles, the exact arm geometry, the distance in centimetres and the true delay. <b>Visual-Only 1/e Governor uses none of them.</b></p><div class=\"qw-grid4\"><div class=\"step\"><span class=\"ic\">👀</span><b>1. Sees</b>Only the pixel positions of hand and target in two cameras. No joint angles, no ruler.</div><div class=\"step\"><span class=\"ic\">🤚</span><b>2. Learns its body</b>Once, for 2.6 s, it moves each joint a little and watches the image (self-identification). It learns which joint moves the hand which way, and how late its own motor responds.</div><div class=\"step\"><span class=\"ic\">⏱️</span><b>3. Measures the delay</b>From the timestamp of every image it computes how old the image is.</div><div class=\"step\"><span class=\"ic\">🎯</span><b>4. Approaches</b>It sets its speed with k = (1/e) / δ<sub>eff</sub> and arrives without overshooting.</div></div><p>In the animation a controller that ignores the delay (1, top) and Visual-Only 1/e Governor (2, bottom) reach for the same target. The pale blue disc is the delayed hand position the camera currently reports.</p><canvas class=\"lanes\" width=\"1500\" height=\"460\"></canvas>"}, {"short": "Effective delay", "title": "Why a delay with four parts?", "html": "<p class=\"big\">The arm’s “lateness” has more than one source. If all four parts are not added, the gain comes out too large and the hand overshoots.</p><canvas class=\"deff\" width=\"1500\" height=\"260\"></canvas><ol class=\"qw-steps\"><li><b>1. Image delay δ<sub>obs</sub></b>: time between capturing the image and its arrival; measured from the timestamp.</li><li><b>2. Servo lag L</b>: time between commanding the motor and the arm really moving; learned during self-identification.</li><li><b>3. Averaging delay</b>: the last 8 images are averaged to reduce jitter; the average is as old as the middle image.</li><li><b>4. Half a frame</b>: at 100 frames per second a frame lasts 10 ms; on average the controller is half of that late.</li></ol><p class=\"note\">A governor that uses only part 1 (the oracle reference in the paper) therefore overshoots by 18.6 % at 30 ms; Visual-Only 1/e Governor, which adds all four, stays below 3.5 %.</p>"}, {"short": "Other methods", "title": "Comparison with known methods", "html": "<div class=\"qw-tw\"><table class=\"qw-t\"><tr><th>No</th><th>Method</th><th>What it knows</th><th>Place in robotics</th></tr><tr class=\"ours\"><td>①</td><td><b>PV-Governor (Proposed)</b></td><td>Only pixels and timestamps</td><td>The contribution of this work</td></tr><tr><td>②</td><td>Oracle 1/e governor (reference)</td><td>True delay, true distance, exact arm geometry</td><td>Applies the same 1/e bound in the known way; answers “what if we got this for free?”</td></tr><tr><td>③</td><td>PID (literature)</td><td>True distance; gains tuned at 30 ms and frozen</td><td>The most widely used industrial controller</td></tr><tr><td>④</td><td>Fixed gain P (literature)</td><td>True distance; one gain tuned at 30 ms</td><td>The classical visual-servoing law</td></tr><tr><td>⑤</td><td>Fixed gain P, retuned (literature)</td><td>True distance; best gain for this arm, k = 1.5</td><td>An expert-tuned classical law: the strongest baseline</td></tr></table></div><canvas class=\"qw-cv\" width=\"1500\" height=\"560\" data-chart=\"os_delay\"></canvas><div class=\"leg\" data-leg=\"os_delay\"></div><div class=\"qw-read\"><b>The chart step by step</b><ol><li>The horizontal axis is the visual delay, the vertical axis the maximum overshoot (log scale: each grid step is about 2–2.5 times).</li><li>① thick orange is the lowest line at every delay: 0.6–3.5 %.</li><li>③ and ④ (grey and green dashed) almost coincide; beyond 100 ms they shoot up to 135–251 %.</li><li>② navy improves as the delay grows but is above ① at every point.</li><li>⑤ purple dashed stays flat at about 5–6 %.</li></ol></div><canvas class=\"qw-cv\" width=\"1500\" height=\"560\" data-chart=\"succ_delay\"></canvas><div class=\"leg\" data-leg=\"succ_delay\"></div><p class=\"note\">The second chart shows success (settling within 5 mm of the target): ③ and ④ fall to 17 % at 100 ms and to 0 % at 150 ms.</p>"}, {"short": "Status", "title": "Does it really work?", "html": "<p class=\"big\"><b>Short answer:</b> in simulation, yes; but it is not the best at everything and it has not been tested on a real robot yet.</p><div class=\"qw-cols\"><div><h4>✅ Where it wins</h4><ul><li>At 30–200 ms delay it settled within 5 mm on 118 of 120 reaches and overshot by at most 3.5 %.</li><li>When the robot’s motor changed it re-tuned itself; the tuned classical law missed a quarter of the reaches.</li><li>With intermittent vision it stayed below 3.1 %; the reference overshot by 69 %.</li><li>On an unreachable target it stopped without forcing the arm into a singularity.</li><li>The theory predicted how much it overshoots when parts are removed (12 % and 47 % predicted, 12 % and 42 % measured).</li></ul></div><div><h4>⚠️ Where it loses</h4><ul><li><b>Slow:</b> 1.9–3.1 times longer at 60–200 ms. The main cause is depth perception (6.5 cm between the cameras).</li><li>An expert-retuned classical law is equally reliable and faster as long as the robot does not change.</li><li>With one eye a 5 % wrong size ratio sends it to the wrong depth.</li><li>Its learned model breaks when a joint hits its limit.</li><li>All results are simulations.</li></ul></div></div><p><button class=\"go\" data-hub=\"1\">📊 See all the paper’s experiments and run them in the browser</button></p>"}, {"short": "Frame rate", "title": "Question: does reaching improve with a faster camera (higher fps)?", "html": "<p class=\"big\"><b>Answer: yes, but only up to a point.</b> To measure it we ran a new 480-reach experiment: 15, 30, 60, 100 and 200 fps; 60 and 150 ms visual delay.</p><canvas class=\"qw-cv\" width=\"1500\" height=\"560\" data-chart=\"fps_os\"></canvas><div class=\"leg\" data-leg=\"fps_os\"></div><div class=\"qw-read\"><b>The chart step by step</b><ol><li>The horizontal axis is the camera rate (frames per second), the vertical axis the maximum overshoot.</li><li><b>15 fps:</b> both lines sit at 32–34 %. A frame lasts 67 ms; the robot cannot see its own 50 ms motor lag, picks too high a gain and overshoots.</li><li><b>30–60 fps:</b> overshoot falls to 6–7 % and every reach succeeds. The motor lag is still learned too small (10–25 ms).</li><li><b>100–200 fps:</b> the motor lag is learned correctly (50 ms) and overshoot falls to 0.8–3.6 %.</li><li><b>100 → 200 fps</b> changes little: 85–95 % of the effective delay is image delay and motor lag, which do not shrink with the frame rate.</li></ol></div><canvas class=\"qw-cv\" width=\"1500\" height=\"560\" data-chart=\"fps_succ\"></canvas><div class=\"leg\" data-leg=\"fps_succ\"></div><p class=\"note\"><b>Practical rule:</b> the camera should be fast enough to see the motor lag over at least two frames (≥ 40 fps for 50 ms; 100 fps is comfortable). Beyond that, faster image transfer and processing help more than a faster camera. Movement time does not change steadily with the frame rate (0.7–2.2 s), because depth perception is the real limit.</p>"}, {"short": "Simulator", "title": "What is this page for, and how do I use it?", "html": "<p class=\"big\">This page is a robot laboratory that runs in the browser without installation. You see the arm, the two cameras and the models side by side.</p><figure class=\"qw-shot\"><img src=\"shots/sim_overview.png\" alt=\"The page at a glance\" loading=\"lazy\" onerror=\"this.parentNode.style.display='none'\"><figcaption>The page at a glance</figcaption></figure><figure class=\"qw-shot\"><img src=\"shots/sim_eyes_scene.png\" alt=\"Eye windows and the 3D scene\" loading=\"lazy\" onerror=\"this.parentNode.style.display='none'\"><figcaption>Eye windows and the 3D scene</figcaption></figure><figure class=\"qw-shot\"><img src=\"shots/sim_hub.png\" alt=\"The paper-experiments window\" loading=\"lazy\" onerror=\"this.parentNode.style.display='none'\"><figcaption>The paper-experiments window</figcaption></figure><ol class=\"qw-steps\"><li><b>Eye windows:</b> what the two cameras see. The pixels of hand and target are here; Visual-Only 1/e Governor uses only these.</li><li><b>3D scene:</b> arm, target, cameras. The dashed coloured arms are the other models reaching for the same target (ghost twins).</li><li><b>Twin-model bar:</b> ★ PV-Governor (Proposed) is always selected. Click a model name for a short explanation.</li><li><b>▶ Start simulation:</b> the arm reaches for the target. Raise the delay in tab 4 and try again: the delay-governed controller reduces speed proportionally but does not overshoot.</li><li><b>📊 Paper experiments:</b> tables, numbered charts and batch runs of every experiment in the paper.</li><li><b>⇱ Control-loop diagram:</b> shows the model’s internal computation steps live, next to the 3D scene.</li></ol>"}]}};
+  const L = {"groups": {"this": "Proposed Model: PV-Governor", "var": "Variants and Ablations", "lit": "Baselines"}, "short_tag": {"this": "PROPOSED", "var": "VARIANT", "lit": "BASELINE"}, "names": {"pvg": ["PV-Governor", "PV-Governor — two-phase proprioceptive–visual 1/e governor (Proposed)"], "pg": ["Visual-Only 1/e", "Visual-Only 1/e Governor (Ablation)"], "governor": ["Oracle 1/e", "Oracle 1/e Governor (Variant)"], "hlsl": ["HLSL", "HLSL (Variant)"], "hdap": ["HDA", "HDA (Variant)"], "bio": ["Bio-Pulse", "Bio-Pulse (Variant)"], "pid": ["PID", "PID (Baseline)"], "lqr": ["LQR", "LQR (Baseline)"], "fixed": ["Fixed (P)", "Fixed-Gain P (Baseline)"]}, "colors": ["#c2410c", "#1e3a8a", "#6b7280", "#0f766e", "#7c3aed"], "delay_note": "<div style=\"font-size:11.5px;color:#6b6258\">This sweep runs on the human-like arm in the browser. The grey “paper” values come from Table 7 of the paper, i.e. the Python experiment on the <b>six-axis arm</b>: the arms differ, so the numbers are not expected to match; compare the <b>trend</b> (who overshoots and who stays safe as the delay grows).</div>", "strip": {"show": "Show card", "stop": "■ Stop", "next": "next:", "label": {"delay": "Delay sweep", "w60": "Workspace, set A", "w150m": "Workspace, set B", "full": "Workspace, full protocol"}}, "charts": {"ett": {"xlab": "Time in units of the delay (t/δ)", "ylab": "Remaining gap e(t)/e₀", "xticks": [0, 2, 4, 6, 8, 10, 12], "yticks": [-0.8, -0.4, 0, 0.4, 0.8, 1], "ymin": -0.85, "ymax": 1.05, "zero": true, "xmin": 0, "xmax": 12, "series": [{"kd": 0.2, "color": "#0f766e", "tag": "kδ = 0.2", "label": "kδ = 0.2 — small gain: never overshoots but approaches very slowly", "pts": [], "lx": 6.0, "dy": -26}, {"kd": 0.36787944117144233, "color": "#c2410c", "tag": "kδ = 1/e", "label": "kδ = 1/e ≈ 0.37 — the fastest approach that never overshoots (Visual-Only 1/e Governor picks this value)", "pts": [], "w": 7, "lx": 2.4, "dy": -24}, {"kd": 0.6, "color": "#2f5fa7", "tag": "kδ = 0.6", "label": "kδ = 0.6 — a little above the bound: the hand overshoots slightly, then comes back", "pts": [], "dash": [14, 8], "dy": 26, "lx": 3.0}, {"kd": 1.2, "color": "#6b7280", "tag": "kδ = 1.2", "label": "kδ = 1.2 — three times the bound: the hand overshoots and oscillates", "pts": [], "lx": 1.8, "dy": 30}]}, "os_delay": {"xlab": "Visual delay (ms)", "ylab": "Maximum overshoot (%), log scale", "logy": true, "ymin": 0.4, "ymax": 400, "yticks": [0.5, 1, 2, 5, 10, 20, 50, 100, 200], "xticks": [30, 60, 100, 150, 200], "markers": true, "xmin": 30, "xmax": 200, "series": [{"label": "① PV-Governor (Proposed)", "tag": "", "color": "#c2410c", "pts": [[30, 3.5], [60, 2.8], [100, 2.0], [150, 0.9], [200, 0.6]], "dy": 0, "w": 7}, {"label": "② Oracle 1/e governor (reference)", "tag": "", "color": "#1e3a8a", "pts": [[30, 18.6], [60, 9.9], [100, 5.3], [150, 3.7], [200, 3.0]], "dy": 0}, {"label": "③ PID tuned at 30 ms (literature)", "tag": "", "color": "#6b7280", "pts": [[30, 29.7], [60, 53.3], [100, 134.8], [150, 211.1], [200, 250.7]], "dy": -14}, {"label": "④ Fixed gain P tuned at 30 ms (literature)", "tag": "", "color": "#0f766e", "pts": [[30, 29.7], [60, 53.7], [100, 135.0], [150, 212.5], [200, 251.1]], "dy": 18, "dash": [14, 8]}, {"label": "⑤ Fixed gain P retuned for this arm, k = 1.5 (literature)", "tag": "", "color": "#7c3aed", "pts": [[30, 4.6], [60, 4.9], [100, 5.2], [150, 5.6], [200, 6.0]], "dy": -10, "dash": [6, 6]}]}, "succ_delay": {"xlab": "Visual delay (ms)", "ylab": "Success (%)", "ymin": 0, "ymax": 105, "yticks": [0, 20, 40, 60, 80, 100], "xticks": [30, 60, 100, 150, 200], "markers": true, "xmin": 30, "xmax": 200, "series": [{"label": "① PV-Governor (Proposed)", "tag": "", "color": "#c2410c", "pts": [[30, 100], [60, 100], [100, 100], [150, 100], [200, 92]], "dy": 0, "w": 7}, {"label": "② Oracle 1/e governor (reference)", "tag": "", "color": "#1e3a8a", "pts": [[30, 92], [60, 100], [100, 100], [150, 100], [200, 100]], "dy": -14}, {"label": "③ PID tuned at 30 ms (literature)", "tag": "", "color": "#6b7280", "pts": [[30, 83], [60, 58], [100, 17], [150, 0], [200, 0]], "dy": -12}, {"label": "④ Fixed gain P tuned at 30 ms (literature)", "tag": "", "color": "#0f766e", "pts": [[30, 83], [60, 67], [100, 17], [150, 0], [200, 0]], "dy": 16, "dash": [14, 8]}, {"label": "⑤ Fixed gain P retuned for this arm, k = 1.5 (literature)", "tag": "", "color": "#7c3aed", "pts": [[30, 100], [60, 100], [100, 100], [150, 100], [200, 100]], "dy": 20, "dash": [6, 6]}]}, "fps_os": {"xlab": "Camera frame rate (frames per second, fps)", "ylab": "Maximum overshoot (%)", "ymin": 0, "ymax": 36, "yticks": [0, 5, 10, 15, 20, 25, 30, 35], "xticks": [0, 1, 2, 3, 4], "xtl": ["15", "30", "60", "100", "200"], "markers": true, "xmin": 0, "xmax": 4, "series": [{"label": "PV-Governor (Proposed), 60 ms visual delay", "tag": "60 ms", "color": "#c2410c", "pts": [[0, 31.9], [1, 6.6], [2, 7.0], [3, 2.6], [4, 3.6]], "dy": 0, "w": 7}, {"label": "PV-Governor (Proposed), 150 ms visual delay", "tag": "150 ms", "color": "#1e3a8a", "pts": [[0, 34.0], [1, 6.1], [2, 6.6], [3, 0.8], [4, 2.6]], "dy": 18, "dash": [14, 8]}]}, "fps_succ": {"xlab": "Camera frame rate (frames per second, fps)", "ylab": "Success (%)", "ymin": 0, "ymax": 105, "yticks": [0, 20, 40, 60, 80, 100], "xticks": [0, 1, 2, 3, 4], "xtl": ["15", "30", "60", "100", "200"], "markers": true, "xmin": 0, "xmax": 4, "series": [{"label": "PV-Governor (Proposed), 60 ms visual delay", "tag": "60 ms", "color": "#c2410c", "pts": [[0, 79], [1, 100], [2, 100], [3, 100], [4, 100]], "dy": 0, "w": 7}, {"label": "PV-Governor (Proposed), 150 ms visual delay", "tag": "150 ms", "color": "#1e3a8a", "pts": [[0, 50], [1, 100], [2, 100], [3, 96], [4, 100]], "dy": 18, "dash": [14, 8]}]}, "fps_k": {"xlab": "Camera frame rate (frames per second, fps)", "ylab": "Chosen gain k (1/s)", "ymin": 0, "ymax": 3.2, "yticks": [0, 0.5, 1, 1.5, 2, 2.5, 3], "xticks": [0, 1, 2, 3, 4], "xtl": ["15", "30", "60", "100", "200"], "markers": true, "xmin": 0, "xmax": 4, "series": [{"label": "PV-Governor (Proposed), 60 ms visual delay", "tag": "60 ms", "color": "#c2410c", "pts": [[0, 1.13], [1, 1.81], [2, 2.43], [3, 2.45], [4, 2.83]], "dy": 0, "w": 7}, {"label": "PV-Governor (Proposed), 150 ms visual delay", "tag": "150 ms", "color": "#1e3a8a", "pts": [[0, 0.88], [1, 1.25], [2, 1.52], [3, 1.53], [4, 1.67]], "dy": 18, "dash": [14, 8]}]}, "pred_obs": {"xlab": "Experiment (Table 9)", "ylab": "Maximum overshoot (%)", "ymin": 0, "ymax": 50, "yticks": [0, 10, 20, 30, 40, 50], "xticks": [0, 1, 2, 3, 4, 5, 6], "xtl": ["ND 60", "ND 150", "H 30", "H 60", "H 100", "H 150", "H 200"], "xmin": -0.5, "xmax": 6.5, "series": [{"label": "Predicted by the theory (no number fitted to the simulator)", "tag": "predicted", "color": "#1e3a8a", "pts": [[0, 12.2], [1, 46.7], [2, 0.5], [3, 1.9], [4, 4.1], [5, 6.5], [6, 8.5]], "dy": 0, "noline": true, "dx": -9}, {"label": "Measured in the simulator", "tag": "measured", "color": "#c2410c", "pts": [[0, 11.6], [1, 41.9], [2, 3.9], [3, 3.7], [4, 3.3], [5, 3.0], [6, 2.5]], "dy": 22, "noline": true, "dx": 9}]}}, "hub": {"title": "📊 The paper’s experiments — all in one place", "lead": "Below are <b>all the comparisons</b> reported in the paper. Each one shows what is tested, the results table, a chart with numbered lines and how to read it. The <b>number</b> of a line is the number in the table: ① is always <b>PV-Governor (Proposed)</b>. Experiments that run in the browser have a <b>▶</b> button; the arm really moves in the 3D scene and the results build up next to the paper’s values. The others use the Python simulation of the six-axis arm; the command that produces them is given.", "run_all": "▶ Run every browser experiment in turn", "run_delay": "▶ Delay sweep (150 reaches)", "run_a": "▶ Workspace, set A (60)", "run_b": "▶ Workspace, set B — one eye (60)", "run_full": "▶ Full protocol (2880, no animation)", "run_hint": "While running, an orange progress strip appears at the top of the page; you can stop there or jump to the results card.", "read": "How to read it:", "run_this": "Run this experiment in the browser", "python": "This experiment uses the Python simulation. Command or raw data:", "btn_tip": "Open all the paper’s experiments: tables, numbered charts and batch runs in the browser", "header_btn": "📊 Paper experiments"}, "exps": [{"id": "D1", "title": "Main comparison: who stays safe as the delay grows?", "src": "Paper Table 7 · six-axis arm · 12 targets × 2 seeds", "what": "The same 12 targets are tried at five delays (30–200 ms) with five controllers. Cell: success / maximum overshoot / median movement time. ① PV-Governor (Proposed); ② Oracle 1/e governor (reference); ③ PID tuned at 30 ms (literature); ④ Fixed gain P tuned at 30 ms (literature); ⑤ Fixed gain P retuned for this arm, k = 1.5 (literature)", "chart": "os_delay", "table": {"h": ["Delay", "①", "②", "③", "④", "⑤"], "r": [{"c": ["30 ms", "100 % / 3.5 % / 1.06 s", "92 % / 18.6 % / 3.71 s", "83 % / 29.7 % / 4.50 s", "83 % / 29.7 % / 4.50 s", "100 % / 4.6 % / 1.53 s"]}, {"c": ["60 ms", "100 % / 2.8 % / 1.30 s", "100 % / 9.9 % / 0.42 s", "58 % / 53.3 % / 4.84 s", "67 % / 53.7 % / 4.81 s", "100 % / 4.9 % / 1.50 s"]}, {"c": ["100 ms", "100 % / 2.0 % / 1.67 s", "100 % / 5.3 % / 0.61 s", "17 % / 134.8 % / —", "17 % / 135.0 % / —", "100 % / 5.2 % / 1.40 s"]}, {"c": ["150 ms", "100 % / 0.9 % / 2.12 s", "100 % / 3.7 % / 0.96 s", "0 % / 211 % / —", "0 % / 213 % / —", "100 % / 5.6 % / 1.31 s"]}, {"c": ["200 ms", "92 % / 0.6 % / 2.40 s", "100 % / 3.0 % / 1.27 s", "0 % / 251 % / —", "0 % / 251 % / —", "100 % / 6.0 % / 1.12 s"]}]}, "read": "Look first at ①, the thick orange line: below 4 % at every delay. ③ grey and ④ green dashed (classical laws tuned at 30 ms and frozen) climb to 135–251 % beyond 100 ms; the table shows that they hardly ever settle there. ② navy (same 1/e bound, but given the true delay) overshoots 18.6 % at 30 ms because it ignores the servo lag and the averaging. ⑤ purple dashed is the fixed gain retuned for this arm: equally reliable and, beyond 60 ms, faster. The price of ① is time: at 60–200 ms it takes 1.9–3.1 times longer than ②.", "run": "delay", "cmd": "python scripts/run_v5.py"}, {"id": "D2", "title": "What carries the safety? (ablation)", "src": "Paper Table 8 · 12 targets", "what": "Parts of Visual-Only 1/e Governor are removed one at a time. Cell: maximum overshoot / median time / success.", "table": {"h": ["Variant", "60 ms", "150 ms"], "r": [{"ours": true, "c": ["① Full law (the proposed model)", "2.8 % / 1.30 s / 100 %", "0.9 % / 2.12 s / 100 %"]}, {"c": ["No averaging (n = 1)", "5.6 % / 1.24 s / 100 %", "5.0 % / 1.99 s / 100 %"]}, {"c": ["Update the Jacobian during the reach (Broyden)", "33.8 % / 0.84 s / 100 %", "9.5 % / 1.39 s / 92 %"]}, {"c": ["Delay term removed", "11.5 % / 0.88 s / 100 %", "41.9 % / 0.80 s / 100 %"]}, {"c": ["Nominal 200 ms instead of the identified lag", "0.2 % / 2.77 s / 83 %", "0.0 % / 3.24 s / 75 %"]}]}, "read": "Removing the delay term raises overshoot to 42 %: that term carries the safety. Updating the Jacobian on the way speeds things up but breaks safety. Over-estimating the lag never overshoots but leaves a quarter of the reaches unfinished.", "cmd": "python scripts/run_v5.py"}, {"id": "D3", "title": "Does the theory predict the result?", "src": "Paper Table 9", "what": "The gain multiplier of each removed part follows from the formula, and the overshoot it implies is compared with the measured one. ND: no delay term; H: delay reported at half; number: delay (ms).", "chart": "pred_obs", "table": {"h": ["Experiment", "Gain ×", "Predicted", "Measured"], "r": [{"c": ["No delay term, 60 ms", "1.65", "12.2 %", "11.6 %"]}, {"c": ["No delay term, 150 ms", "2.64", "46.7 %", "41.9 %"]}, {"c": ["Half-reported delay, 30 ms", "1.14", "0.5 %", "3.9 %"]}, {"c": ["Half-reported delay, 60 ms", "1.25", "1.9 %", "3.7 %"]}, {"c": ["Half-reported delay, 100 ms", "1.36", "4.1 %", "3.3 %"]}, {"c": ["Half-reported delay, 150 ms", "1.45", "6.5 %", "3.0 %"]}, {"c": ["Half-reported delay, 200 ms", "1.53", "8.5 %", "2.5 %"]}]}, "read": "Blue dots (1) are the theory, orange dots (2) the simulator. In the first two experiments the dots almost coincide: the theory said 12 % and 47 %, the measurement gave 12 % and 42 %. With a half-reported delay the measured overshoot stays at 2.5–3.9 %, because the delay is only one of the four parts of the effective delay.", "cmd": "python scripts/verify_margin_theory.py"}, {"id": "D4", "title": "What if the robot changes?", "src": "Paper Table 10 · 8 targets", "what": "The joint servo is slowed (10 → 5 rad/s) or sped up (30 rad/s); the fixed gain is not retuned. Cell: success / maximum overshoot / median time.", "table": {"h": ["Servo, delay", "① the proposed model", "⑤ k = 1.5"], "r": [{"c": ["5 rad/s, 60 ms", "100 % / 6.4 % / 1.84 s", "88 % / 11.5 % / 1.95 s"]}, {"c": ["5 rad/s, 150 ms", "100 % / 3.8 % / 2.62 s", "75 % / 14.4 % / 3.21 s"]}, {"c": ["10 rad/s, 60 ms", "100 % / 1.8 % / 1.67 s", "100 % / 4.9 % / 1.42 s"]}, {"c": ["10 rad/s, 150 ms", "100 % / 0.7 % / 2.43 s", "100 % / 5.6 % / 1.25 s"]}, {"c": ["30 rad/s, 60 ms", "100 % / 2.7 % / 1.10 s", "100 % / 1.9 % / 1.42 s"]}, {"c": ["30 rad/s, 150 ms", "100 % / 1.7 % / 1.78 s", "100 % / 2.4 % / 1.25 s"]}]}, "read": "When the servo slows, the tuned fixed gain fails on a quarter of the reaches and overshoots up to 14 %. Visual-Only 1/e Governor repeats its 2.6 s self-identification, learns the new servo lag (75 ms) and succeeds on all. Its advantage is not speed but staying safe without retuning.", "cmd": "python scripts/run_v5_robustness.py"}, {"id": "D5", "title": "A second arm: the human-like arm", "src": "Paper Table 11 · 48 reaches", "what": "Human-like arm with trunk, shoulder, elbow and wrist joints; cameras above and behind the shoulder.", "table": {"h": ["Controller", "Success (95 % CI)", "Max / mean overshoot", "Median time"], "r": [{"ours": true, "c": ["① PV-Governor (Proposed)", "44/48 (80–97 %)", "2.7 % / 0.8 %", "1.37 s"]}, {"c": ["② Oracle 1/e governor (reference)", "48/48 (93–100 %)", "21.8 % / 5.6 %", "0.69 s"]}, {"c": ["⑤ Fixed k = 1.5 (tuned on the first arm)", "48/48 (93–100 %)", "3.6 % / 1.7 %", "1.36 s"]}]}, "read": "① again overshoots least. All four failures are slow approaches ending 6–7.5 mm short; in two of them the elbow hit its joint limit.", "cmd": "python scripts/run_v5_robustness.py"}, {"id": "D6", "title": "When the eye does not look continuously (intermittent gaze)", "src": "Paper Table 12 · 24 reaches", "what": "The cameras are blind for 0.34 s of every 0.62 s (like the saccades of a human eye).", "table": {"h": ["Controller", "60 ms", "150 ms"], "r": [{"ours": true, "c": ["① Visual-Only 1/e Governor + forward model (the proposed model)", "92 % / 3.1 % / 2.57 s", "75 % / 0.9 % / 2.85 s"]}, {"c": ["Visual-Only 1/e Governor, hold only", "96 % / 32.1 % / 2.11 s", "92 % / 9.1 % / 2.59 s"]}, {"c": ["② Oracle 1/e governor (reference)", "100 % / 68.9 % / 5.85 s", "100 % / 20.4 % / 1.90 s"]}, {"c": ["⑤ Fixed k = 1.5", "75 % / 20.5 % / 4.97 s", "79 % / 20.3 % / 5.16 s"]}]}, "read": "With gaps in vision ② overshoots up to 69 %. ① predicts where the hand goes from its own commands while blind (forward model) and stays below 3.1 %. The price is 75 % success at 150 ms.", "cmd": "python scripts/run_v5_robustness.py"}, {"id": "D7", "title": "One eye", "src": "Paper §8.7 · 12 targets, 60 ms", "what": "With one camera depth is read from the apparent size ratio of hand and target (r₀).", "table": {"h": ["Error in r₀", "Success", "Median final error", "Max overshoot"], "r": [{"ours": true, "c": ["0 %", "100 %", "0.4 mm", "2.1 %"]}, {"c": ["5 %", "0 %", "46 mm", "79 %"]}, {"c": ["10 %", "0 %", "88 mm", "151 %"]}, {"c": ["28 %", "0 %", "211 mm", "358 %"]}]}, "read": "With the right size ratio one eye is enough. If it is 5 % wrong the model goes safely, but to the wrong depth: the 1/e law protects against overshoot caused by delay, not against a biased sensor.", "cmd": "reports/v6_mono_size_prior.jsonl"}, {"id": "D8", "title": "If the delay is mis-measured", "src": "Paper §8.8 · 24 reaches", "what": "The timestamps report half the true delay.", "table": {"h": ["Delay", "Success", "Max overshoot", "Median time"], "r": [{"c": ["30 ms", "100 %", "3.9 %", "0.94 s"]}, {"c": ["60 ms", "100 %", "3.7 %", "1.02 s"]}, {"c": ["100 ms", "100 %", "3.3 %", "1.17 s"]}, {"c": ["150 ms", "100 %", "3.0 %", "1.36 s"]}, {"c": ["200 ms", "100 %", "2.5 %", "1.52 s"]}]}, "read": "Even with half the delay reported no reach fails and overshoot stays below 4 %, because the gain rises only 1.14–1.53 times, not 2 times.", "cmd": "python scripts/run_v5.py"}, {"id": "D9", "title": "No joint sensor: look, pulse, brake", "src": "Paper Table 13 · 12 targets", "what": "The motor only gets a speed command, no joint angle is read; a brake holds when stopped. Cell: share of reaches ending within 5 mm / maximum overshoot.", "table": {"h": ["Drive, delay", "Look–pulse–brake (the proposed model)", "Without drift learning", "Continuous law"], "r": [{"c": ["Stiff drive, 60 ms", "83 % / 9.2 %", "0 % / 32.9 %", "0 % / 60.7 %"]}, {"c": ["Stiff drive, 150 ms", "92 % / 7.6 %", "0 % / 33.2 %", "0 % / 112.7 %"]}, {"c": ["Weak drive, 60 ms", "58 % / 42.6 %", "0 % / 103.3 %", "0 % / 211.3 %"]}, {"c": ["Weak drive, 150 ms", "58 % / 42.9 %", "0 % / 103.1 %", "0 % / 365.4 %"]}]}, "read": "With a stiff drive 83–92 % of reaches end within 5 mm without any joint sensor. Learning the drift is essential; with a weak drive success falls to 58 %.", "cmd": "python scripts/run_v6_encoderless.py"}, {"id": "D10", "title": "Randomised workspace (independent test)", "src": "Paper Table 14 · human-like arm in the browser · 1728 + 576 reaches", "what": "The reachable volume is split into four shells (Z1 near, Z2 middle, Z3 boundary, Z4 unreachable). Each target is tried with four controllers and the same noise. Cell: success / maximum overshoot / median time.", "table": {"h": ["Condition", "①", "②", "④", "③"], "r": [{"c": ["Two eyes, 60 ms", "88 % / 5.3 % / 2.50 s", "100 % / 1.6 % / 0.81 s", "100 % / 11.5 % / 0.80 s", "44 % / 10.8 % / 0.59 s"]}, {"c": ["Two eyes, 150 ms", "97 % / 3.2 % / 2.02 s", "100 % / 1.5 % / 1.06 s", "6 % / 66.3 % / —", "3 % / 65.8 % / —"]}, {"c": ["One eye, 60 ms", "91 % / 8.4 % / 2.37 s", "99 % / 97.0 % / 0.92 s", "99 % / 83.9 % / 0.85 s", "31 % / 81.6 % / 0.76 s"]}, {"c": ["One eye, 150 ms", "99 % / 3.7 % / 2.02 s", "100 % / 114.3 % / 1.21 s", "0 % / 125.9 % / —", "0 % / 124.9 % / —"]}]}, "read": "With two eyes ② is faster and more reliable. With one eye the metric laws overshoot 84–126 % while ① stays below 8.4 %. On unreachable targets ① stops before stretching the arm into a singularity (94–100 % of reaches); the others never stop.", "run": "w60", "cmd": ""}, {"id": "D11", "title": "Does reaching get better with a faster camera (fps)?", "src": "New experiment · reports/v8_framerate.md · 480 reaches", "what": "Six-axis arm, 12 targets × 2 seeds; camera and control rate 15, 30, 60, 100, 200 fps; visual delay 60 and 150 ms. Self-identification is repeated at every rate.", "chart": "fps_os", "table": {"h": ["fps", "Identified servo lag L", "k (1/s), 60 / 150 ms", "Success, 60 / 150 ms", "Max overshoot, 60 / 150 ms", "Median time, 60 / 150 ms"], "r": [{"c": ["15", "0 ms", "1.13 / 0.88", "79 % / 50 %", "31.9 % / 34.0 %", "2.73 / 2.13 s"]}, {"c": ["30", "10 ms", "1.81 / 1.25", "100 % / 100 %", "6.6 % / 6.1 %", "1.00 / 1.32 s"]}, {"c": ["60", "25 ms", "2.43 / 1.52", "100 % / 100 %", "7.0 % / 6.6 %", "0.88 / 0.97 s"]}, {"c": ["100", "50 ms", "2.45 / 1.53", "100 % / 96 %", "2.6 % / 0.8 %", "1.38 / 2.18 s"]}, {"c": ["200", "50 ms", "2.83 / 1.67", "100 % / 100 %", "3.6 % / 2.6 %", "0.72 / 1.04 s"]}]}, "read": "Yes, but only up to a point. At 15 fps one frame lasts 67 ms; the robot cannot see its own 50 ms servo lag, picks too high a gain and overshoots 32–34 %. From 30 fps on every reach succeeds. The lowest overshoot comes at 100–200 fps, where the servo lag is identified correctly. Going from 100 to 200 fps changes little, because most of the effective delay is image delay and servo lag, which do not shrink with the frame rate.", "cmd": "python scripts/run_v8_framerate.py"}], "story": {"title": "The purpose of this project — in 8 short chapters", "prev": "Back", "next": "Next", "replay": "Replay the animation", "try_btn": "Evaluate PV-Governor in the simulator", "fog_a": "A driver who drives fast although the view is late", "fog_b": "A driver who slows down according to the delay (1/e rule)", "obstacle": "obstacle", "seen": "what the driver sees (late)", "crash": "CRASH", "lane_a": "A controller that ignores the delay (kδ = 1.2)", "lane_b": "PV-Governor (Proposed), kδ = 1/e", "target": "target", "ghost": "what the camera sees (delayed)", "over": "TARGET EXCEEDED", "deff_title": "Effective delay: four parts add up (60 ms visual delay)", "deff_parts": [["image delay δ_obs", 60, "#2f5fa7"], ["servo lag L", 50, "#0f766e"], ["8-frame average", 35, "#7c3aed"], ["half a frame", 5, "#c2410c"]], "ch": [{"short": "Problem", "title": "The problem: the robot sees the world a little late", "html": "<p class=\"big\">We want to move a robot arm to a target <b>using only what two cameras see</b>. The difficulty: the camera image always reaches the robot <b>a little late</b> (0.03–0.2 s).</p><p><b>The foggy-road analogy.</b> Imagine you can only see the road as it was a few seconds ago. You learn <b>late</b> how close you are to the obstacle. In the animation two drivers start together. The pale blue car is where the driver currently sees himself (late).</p><canvas class=\"fog\" width=\"1500\" height=\"420\"></canvas><ol class=\"qw-steps\"><li><b>Driver 1</b> ignores the delay. In the late picture the obstacle is still far, so he drives fast; when the picture catches up he is already on it: <b>crash</b>.</li><li><b>Driver 2</b> approaches more slowly the more delayed his view is. He arrives without hitting it, in the shortest possible time.</li></ol><p>For a robot arm, “crashing” means moving the hand <b>past the target</b>: knocking over a cup, hitting a part or a person. The aim of this project is to give the robot the behaviour of driver 2 <b>with an exact number</b>.</p>"}, {"short": "The 1/e rule", "title": "The rule: gain × delay = 1/e", "html": "<p class=\"big\">Every second we close a fixed share of the remaining gap. That share is the <b>gain k</b>. The rule: <b>k = (1/e) / δ</b>, where δ is the delay and e = 2.718… (Euler’s number), 1/e ≈ 0.37.</p><p>Twice the delay means half the gain: the robot approaches at half the speed. Example: for δ = 0.15 s, k = 0.37 / 0.15 ≈ 2.45; the hand moves at about 2.45 times the remaining gap per second, and slows down as the gap shrinks.</p><canvas class=\"qw-cv\" width=\"1500\" height=\"560\" data-chart=\"ett\"></canvas><div class=\"leg\" data-leg=\"ett\"></div><div class=\"qw-read\"><b>How to read the chart, step by step</b><ol><li>The horizontal axis is time in units of the delay: “2” means two delays.</li><li>The vertical axis is the remaining gap: 1 at the start, 0 at the target. <b>A line below 0 means the hand has passed the target.</b></li><li><b>Line 1, green</b> (kδ = 0.2) never goes below 0 but has not arrived even after 12 delays: safe but very slow.</li><li><b>Line 2, thick orange</b> (kδ = 1/e) is <b>the fastest</b> of the lines that never go below 0. Visual-Only 1/e Governor uses exactly this value.</li><li><b>Line 3, blue dashed</b> (kδ = 0.6) is a little above the bound: near 2 it dips slightly below 0 (small overshoot), then comes back.</li><li><b>Line 4, grey</b> (kδ = 1.2) is three times the bound: it drops to −0.7 and swings up and down. The hand passes the target again and again.</li></ol></div><p class=\"note\">This bound has been known since the 1950s. What is new is that the robot computes it from what it measures itself, and that in the real loop, sampled 100 times per second, it stays within 1.2 % of the exact bound.</p>"}, {"short": "Proposed model", "title": "PV-Governor (Proposed): encoder-free regional launch + 1/e visual homing", "html": "<p class=\"big\">Robots are usually given four things “for free” by the simulator: joint angles, the exact arm geometry, the distance in centimetres and the true delay. <b>PV-Governor uses none of them.</b></p><div class=\"qw-grid4\"><div class=\"step\"><span class=\"ic\">👀</span><b>1. Sees &amp; Senses</b>Only binocular pixel positions, timestamps, and coarse 4-bit end-range joint-tension bands (ψ). No calibrated joint encoders, no ruler.</div><div class=\"step\"><span class=\"ic\">🤚</span><b>2. Learns its 19-zone body schema</b>In a one-time developmental babbling pass, it maps 19 regional postures into trunk-optical coordinates and learns local image Jacobians plus servo lag L₀.</div><div class=\"step\"><span class=\"ic\">⏱️</span><b>3. Measures delay &amp; launches</b>From out-of-FOV postures it launches via Phase 1 regional tension, then measures visual delay from image timestamps.</div><div class=\"step\"><span class=\"ic\">🎯</span><b>4. Approaches</b>It sets speed via k = κ·b_blur·(1/e)/δ_eff with efference copy and arrives without overshooting.</div></div><p>In the animation a controller that ignores the delay (1, top) and PV-Governor (2, bottom) reach for the same target. The pale blue disc is the delayed hand position the camera currently reports.</p><canvas class=\"lanes\" width=\"1500\" height=\"460\"></canvas>"}, {"short": "Effective delay", "title": "Why a delay with four parts?", "html": "<p class=\"big\">The arm’s “lateness” has more than one source. If all four parts are not added, the gain comes out too large and the hand overshoots.</p><canvas class=\"deff\" width=\"1500\" height=\"260\"></canvas><ol class=\"qw-steps\"><li><b>1. Image delay δ<sub>obs</sub></b>: time between capturing the image and its arrival; measured from the timestamp.</li><li><b>2. Servo lag L</b>: time between commanding the motor and the arm really moving; learned during self-identification.</li><li><b>3. Averaging delay</b>: the last 8 images are averaged to reduce jitter; the average is as old as the middle image.</li><li><b>4. Half a frame</b>: at 100 frames per second a frame lasts 10 ms; on average the controller is half of that late.</li></ol><p class=\"note\">A governor that uses only part 1 (the oracle reference in the paper) therefore overshoots by 18.6 % at 30 ms; Visual-Only 1/e Governor, which adds all four, stays below 3.5 %.</p>"}, {"short": "Other methods", "title": "Comparison with known methods", "html": "<div class=\"qw-tw\"><table class=\"qw-t\"><tr><th>No</th><th>Method</th><th>What it knows</th><th>Place in robotics</th></tr><tr class=\"ours\"><td>①</td><td><b>PV-Governor (Proposed)</b></td><td>Only pixels and timestamps</td><td>The contribution of this work</td></tr><tr><td>②</td><td>Oracle 1/e governor (reference)</td><td>True delay, true distance, exact arm geometry</td><td>Applies the same 1/e bound in the known way; answers “what if we got this for free?”</td></tr><tr><td>③</td><td>PID (literature)</td><td>True distance; gains tuned at 30 ms and frozen</td><td>The most widely used industrial controller</td></tr><tr><td>④</td><td>Fixed gain P (literature)</td><td>True distance; one gain tuned at 30 ms</td><td>The classical visual-servoing law</td></tr><tr><td>⑤</td><td>Fixed gain P, retuned (literature)</td><td>True distance; best gain for this arm, k = 1.5</td><td>An expert-tuned classical law: the strongest baseline</td></tr></table></div><canvas class=\"qw-cv\" width=\"1500\" height=\"560\" data-chart=\"os_delay\"></canvas><div class=\"leg\" data-leg=\"os_delay\"></div><div class=\"qw-read\"><b>The chart step by step</b><ol><li>The horizontal axis is the visual delay, the vertical axis the maximum overshoot (log scale: each grid step is about 2–2.5 times).</li><li>① thick orange is the lowest line at every delay: 0.6–3.5 %.</li><li>③ and ④ (grey and green dashed) almost coincide; beyond 100 ms they shoot up to 135–251 %.</li><li>② navy improves as the delay grows but is above ① at every point.</li><li>⑤ purple dashed stays flat at about 5–6 %.</li></ol></div><canvas class=\"qw-cv\" width=\"1500\" height=\"560\" data-chart=\"succ_delay\"></canvas><div class=\"leg\" data-leg=\"succ_delay\"></div><p class=\"note\">The second chart shows success (settling within 5 mm of the target): ③ and ④ fall to 17 % at 100 ms and to 0 % at 150 ms.</p>"}, {"short": "Status", "title": "Does it really work?", "html": "<p class=\"big\"><b>Short answer:</b> in simulation, yes; but it is not the best at everything and it has not been tested on a real robot yet.</p><div class=\"qw-cols\"><div><h4>✅ Where it wins</h4><ul><li>At 30–200 ms delay it settled within 5 mm on 118 of 120 reaches and overshot by at most 3.5 %.</li><li>When the robot’s motor changed it re-tuned itself; the tuned classical law missed a quarter of the reaches.</li><li>With intermittent vision it stayed below 3.1 %; the reference overshot by 69 %.</li><li>On an unreachable target it stopped without forcing the arm into a singularity.</li><li>The theory predicted how much it overshoots when parts are removed (12 % and 47 % predicted, 12 % and 42 % measured).</li></ul></div><div><h4>⚠️ Where it loses</h4><ul><li><b>Slow:</b> 1.9–3.1 times longer at 60–200 ms. The main cause is depth perception (6.5 cm between the cameras).</li><li>An expert-retuned classical law is equally reliable and faster as long as the robot does not change.</li><li>With one eye a 5 % wrong size ratio sends it to the wrong depth.</li><li>Its learned model breaks when a joint hits its limit.</li><li>All results are simulations.</li></ul></div></div><p><button class=\"go\" data-hub=\"1\">📊 See all the paper’s experiments and run them in the browser</button></p>"}, {"short": "Frame rate", "title": "Question: does reaching improve with a faster camera (higher fps)?", "html": "<p class=\"big\"><b>Answer: yes, but only up to a point.</b> To measure it we ran a new 480-reach experiment: 15, 30, 60, 100 and 200 fps; 60 and 150 ms visual delay.</p><canvas class=\"qw-cv\" width=\"1500\" height=\"560\" data-chart=\"fps_os\"></canvas><div class=\"leg\" data-leg=\"fps_os\"></div><div class=\"qw-read\"><b>The chart step by step</b><ol><li>The horizontal axis is the camera rate (frames per second), the vertical axis the maximum overshoot.</li><li><b>15 fps:</b> both lines sit at 32–34 %. A frame lasts 67 ms; the robot cannot see its own 50 ms motor lag, picks too high a gain and overshoots.</li><li><b>30–60 fps:</b> overshoot falls to 6–7 % and every reach succeeds. The motor lag is still learned too small (10–25 ms).</li><li><b>100–200 fps:</b> the motor lag is learned correctly (50 ms) and overshoot falls to 0.8–3.6 %.</li><li><b>100 → 200 fps</b> changes little: 85–95 % of the effective delay is image delay and motor lag, which do not shrink with the frame rate.</li></ol></div><canvas class=\"qw-cv\" width=\"1500\" height=\"560\" data-chart=\"fps_succ\"></canvas><div class=\"leg\" data-leg=\"fps_succ\"></div><p class=\"note\"><b>Practical rule:</b> the camera should be fast enough to see the motor lag over at least two frames (≥ 40 fps for 50 ms; 100 fps is comfortable). Beyond that, faster image transfer and processing help more than a faster camera. Movement time does not change steadily with the frame rate (0.7–2.2 s), because depth perception is the real limit.</p>"}, {"short": "Simulator", "title": "What is this page for, and how do I use it?", "html": "<p class=\"big\">This page is a robot laboratory that runs in the browser without installation. You see the arm, the two cameras and the models side by side.</p><figure class=\"qw-shot\"><img src=\"shots/sim_overview.png\" alt=\"The page at a glance\" loading=\"lazy\" onerror=\"this.parentNode.style.display='none'\"><figcaption>The page at a glance</figcaption></figure><figure class=\"qw-shot\"><img src=\"shots/sim_eyes_scene.png\" alt=\"Eye windows and the 3D scene\" loading=\"lazy\" onerror=\"this.parentNode.style.display='none'\"><figcaption>Eye windows and the 3D scene</figcaption></figure><figure class=\"qw-shot\"><img src=\"shots/sim_hub.png\" alt=\"The paper-experiments window\" loading=\"lazy\" onerror=\"this.parentNode.style.display='none'\"><figcaption>The paper-experiments window</figcaption></figure><ol class=\"qw-steps\"><li><b>Eye windows:</b> what the two cameras see. The pixels of hand and target are here; Visual-Only 1/e Governor uses only these.</li><li><b>3D scene:</b> arm, target, cameras. The dashed coloured arms are the other models reaching for the same target (ghost twins).</li><li><b>Twin-model bar:</b> ★ PV-Governor (Proposed) is always selected. Click a model name for a short explanation.</li><li><b>▶ Start simulation:</b> the arm reaches for the target. Raise the delay in tab 4 and try again: the delay-governed controller reduces speed proportionally but does not overshoot.</li><li><b>📊 Paper experiments:</b> tables, numbered charts and batch runs of every experiment in the paper.</li><li><b>⇱ Control-loop diagram:</b> shows the model’s internal computation steps live, next to the 3D scene.</li></ol>"}]}};
   const NUM = ['①', '②', '③', '④', '⑤', '⑥'];
   // ---------- 1. names and groups ----------
   try {
@@ -12756,11 +12858,11 @@ try { renderGhostModelBar(); } catch (e) { }
   window.__qwInView = j => !!(IN_VIEW[j.z] && IN_VIEW[j.z][j.i]);
   // six-axis paper values (Table 7) for the delay sweep
   window.__qwPaperDelay = {
-    'binocular|0.03': { pg: [100, 3.5, 1.06], governor: [92, 18.6, 3.71], pid: [83, 29.7, 4.50], fixed: [83, 29.7, 4.50] },
-    'binocular|0.06': { pg: [100, 2.8, 1.30], governor: [100, 9.9, 0.42], pid: [58, 53.3, 4.84], fixed: [67, 53.7, 4.81] },
-    'binocular|0.1':  { pg: [100, 2.0, 1.67], governor: [100, 5.3, 0.61], pid: [17, 134.8, null], fixed: [17, 135.0, null] },
-    'binocular|0.15': { pg: [100, 0.9, 2.12], governor: [100, 3.7, 0.96], pid: [0, 211.1, null], fixed: [0, 212.5, null] },
-    'binocular|0.2':  { pg: [92, 0.6, 2.40], governor: [100, 3.0, 1.27], pid: [0, 250.7, null], fixed: [0, 251.1, null] } };
+    'binocular|0.03': { pvg: [100, 10.2, 1.04], pg: [100, 3.4, 1.26], governor: [92, 18.6, 3.65], pid: [92, 34.3, 4.04], fixed: [100, 4.6, 1.62] },
+    'binocular|0.06': { pvg: [100, 9.6, 1.02], pg: [100, 2.6, 1.55], governor: [100, 9.9, 1.08], pid: [75, 60.5, 4.70], fixed: [100, 4.9, 1.52] },
+    'binocular|0.1':  { pvg: [100, 9.0, 0.95], pg: [100, 1.6, 1.95], governor: [100, 5.3, 0.64], pid: [13, 134.8, 4.99], fixed: [100, 5.2, 1.40] },
+    'binocular|0.15': { pvg: [100, 8.3, 0.86], pg: [96, 0.8, 2.38], governor: [100, 3.7, 0.99], pid: [0, 211.1, null], fixed: [100, 5.7, 1.28] },
+    'binocular|0.2':  { pvg: [100, 7.7, 0.94], pg: [92, 0.5, 2.78], governor: [100, 3.0, 1.28], pid: [0, 266.4, null], fixed: [100, 6.0, 1.11] } };
   window.__qwDelayNote = L.delay_note;
 
   // ---------- 3. modal helper ----------
@@ -12981,6 +13083,156 @@ try { renderGhostModelBar(); } catch (e) { }
   // build e(t) chart data now (needs dde)
   if (L.charts.ett) L.charts.ett.series.forEach(s => { s.pts = dde(s.kd, 12); });
   try { renderGhostModelBar(); renderCompareTable(); } catch (e) { }
+})();
+</script>
+
+<!-- Draggable Live Parameter & Active-Condition Inspector Window (v1.3.0) -->
+<div id="qwLiveParamWin" aria-label="Live Parameter &amp; Active-Condition Inspector">
+  <div class="lp-hdr" id="qwLiveParamHdr">
+    <span>&#9881; Live Parameters &amp; Active Conditions</span>
+    <div class="lp-hdr-btns">
+      <button type="button" id="lpBtnCollapse" title="Collapse/Expand">&minus;</button>
+      <button type="button" id="lpBtnClose" title="Hide">&times;</button>
+    </div>
+  </div>
+  <div class="lp-body">
+    <div class="lp-mode-bar">
+      <span id="lpRunMode">Single Run</span>
+      <span id="lpCtrlBadge">&#9733; PV-Governor</span>
+    </div>
+    <div class="lp-grid">
+      <div class="lp-k">Posture / Target</div><div class="lp-v" id="lpPostureTgt">—</div>
+      <div class="lp-k">Lens (1/2.8&quot;)</div><div class="lp-v" id="lpLens">—</div>
+      <div class="lp-k">Vision / Gaze</div><div class="lp-v" id="lpVisionGaze">—</div>
+      <div class="lp-k">Urgency Tier</div><div class="lp-v" id="lpUrgency">—</div>
+      <div class="lp-k">Delays / Noise</div><div class="lp-v" id="lpDelayNoise">—</div>
+      <div class="lp-k">PVG Decision</div><div class="lp-v" id="lpPvgPhase">—</div>
+      <div class="lp-k">Body &rarr; Target</div><div class="lp-v" id="lpPvgZones">—</div>
+      <div class="lp-k">5-Joint Bands</div><div class="lp-v" id="lpPvgBands">—</div>
+      <div class="lp-k">Fovea / Defocus</div><div class="lp-v" id="lpFoveaBlur">—</div>
+    </div>
+    <div class="lp-diff-box">
+      <div class="lp-diff-title">Changed vs Previous Run:</div>
+      <div id="lpDiffChips"><span class="lp-chip same">Initial state</span></div>
+    </div>
+  </div>
+</div>
+<script>
+(function initLiveParamWin() {
+  const win = document.getElementById('qwLiveParamWin');
+  const hdr = document.getElementById('qwLiveParamHdr');
+  const btnTog = document.getElementById('btnToggleLiveParams');
+  const btnCol = document.getElementById('lpBtnCollapse');
+  const btnCls = document.getElementById('lpBtnClose');
+  if (!win || !hdr) return;
+
+  let prevSnap = null;
+  let lastRunMode = 'Single Run';
+  const ctrlLabelMap = {
+    pvg: '★ PV-Governor (Proposed)',
+    pg: 'Visual-Only 1/e (Ablation)',
+    hdap: 'Human-HDA',
+    hlsl: 'HLSL',
+    governor: 'Governor',
+    pid: 'Classic PID',
+    lqr: 'LQR',
+    fixed: 'Fixed Gain (P)',
+    bio: 'Muscle-Twitch Bio'
+  };
+
+  function toggleWin(forceOpen) {
+    const open = (forceOpen !== undefined) ? !!forceOpen : !win.classList.contains('open');
+    win.classList.toggle('open', open);
+    if (btnTog) btnTog.classList.toggle('on', open);
+  }
+  if (btnTog) btnTog.addEventListener('click', () => toggleWin());
+  if (btnCol) btnCol.addEventListener('click', () => win.classList.toggle('collapsed'));
+  if (btnCls) btnCls.addEventListener('click', () => toggleWin(false));
+
+  // Draggable header
+  let dragOn = false, dx = 0, dy = 0;
+  hdr.addEventListener('mousedown', (e) => {
+    if (e.target && e.target.tagName === 'BUTTON') return;
+    dragOn = true;
+    const r = win.getBoundingClientRect();
+    win.style.left = r.left + 'px';
+    win.style.top = r.top + 'px';
+    win.style.right = 'auto';
+    win.style.bottom = 'auto';
+    dx = e.clientX - r.left;
+    dy = e.clientY - r.top;
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!dragOn) return;
+    win.style.left = Math.max(4, Math.min(window.innerWidth - 120, e.clientX - dx)) + 'px';
+    win.style.top = Math.max(4, Math.min(window.innerHeight - 50, e.clientY - dy)) + 'px';
+  });
+  window.addEventListener('mouseup', () => { dragOn = false; });
+
+  window.__qwUpdateLiveParamWin = function (meta, frameIdx) {
+    if (typeof state === 'undefined') return;
+    const $ = (id) => document.getElementById(id);
+    if (meta && meta.runMode) {
+      lastRunMode = meta.runMode;
+      toggleWin(true);
+    }
+    const ctrl = (meta && meta.ctrl) ? meta.ctrl : (state.controller || 'pvg');
+    const sp = state.speed || {};
+    const postSel = $('selPosture');
+    const postName = postSel ? postSel.value : 'custom';
+    const tgtStr = Array.isArray(state.target) ? state.target.map(v => v.toFixed(2)).join(', ') : '—';
+    const lensSel = $('selLensPreset');
+    const lensVal = lensSel ? lensSel.value : '6mm';
+    const lensStr = `${lensVal} (f=${Math.round(state.focalPx || 580)}px)`;
+    const visStr = `${state.visionMode || 'binocular'} / ${state.gazeMode || 'auto'}`;
+    const tierStr = `${state.speedTierName || 'normal'} (vmax=${(sp.vmax || 0.5).toFixed(2)}, qd=${(sp.maxQd || 1.4).toFixed(2)}, κ=${(sp.kScale || 1.0).toFixed(2)}, ε=${((sp.eps || 0.004) * 1000).toFixed(1)}mm)`;
+    const delStr = `τ_vis=${Math.round((state.delay || 0.06) * 1000)}ms, τ_prop=25ms, σ=${(state.noisePx || 0.25).toFixed(2)}px, m=${(state.payloadKg || 0).toFixed(1)}kg`;
+
+    if ($('lpRunMode')) $('lpRunMode').textContent = lastRunMode;
+    if ($('lpCtrlBadge')) $('lpCtrlBadge').textContent = ctrlLabelMap[ctrl] || ctrl;
+    if ($('lpPostureTgt')) $('lpPostureTgt').textContent = `${postName} → [${tgtStr}]`;
+    if ($('lpLens')) $('lpLens').textContent = lensStr;
+    if ($('lpVisionGaze')) $('lpVisionGaze').textContent = visStr;
+    if ($('lpUrgency')) $('lpUrgency').textContent = tierStr;
+    if ($('lpDelayNoise')) $('lpDelayNoise').textContent = delStr;
+
+    const tr = state.traj;
+    const idx = (frameIdx !== undefined && frameIdx !== null && tr && tr.t) ? Math.max(0, Math.min(tr.t.length - 1, frameIdx)) : 0;
+    const diag = (tr && tr.pvgDiag && tr.pvgDiag[idx]) ? tr.pvgDiag[idx] : null;
+    if ($('lpPvgPhase')) $('lpPvgPhase').textContent = diag ? `${diag.decision_mode} (α=${(diag.alpha || 0).toFixed(2)}, fov=${diag.in_fov ? 'IN' : 'OUT'})` : (ctrl === 'pvg' ? '—' : 'N/A (non-PVG)');
+    if ($('lpPvgZones')) $('lpPvgZones').textContent = diag ? `${diag.body_zone} → ${diag.target_zone}` : '—';
+    if ($('lpPvgBands')) $('lpPvgBands').textContent = (diag && diag.bands) ? diag.bands.join(' | ') : '—';
+    if ($('lpFoveaBlur')) {
+      $('lpFoveaBlur').textContent = diag && diag.foveal_acuity !== undefined
+        ? `w_fov=${diag.foveal_acuity.toFixed(2)}, blur=${(diag.defocus_blur || 0).toFixed(2)}`
+        : '—';
+    }
+
+    if (meta) {
+      const curSnap = {
+        ctrl: ctrlLabelMap[ctrl] || ctrl,
+        target: `[${tgtStr}]`,
+        posture: postName,
+        lens: lensVal,
+        vision: state.visionMode || 'binocular',
+        tier: state.speedTierName || 'normal',
+        delay: `${Math.round((state.delay || 0.06) * 1000)}ms`
+      };
+      const diffs = [];
+      if (prevSnap) {
+        Object.keys(curSnap).forEach(k => {
+          if (curSnap[k] !== prevSnap[k]) diffs.push(`${k}: ${prevSnap[k]} → ${curSnap[k]}`);
+        });
+      }
+      const diffEl = $('lpDiffChips');
+      if (diffEl) {
+        diffEl.innerHTML = diffs.length
+          ? diffs.map(d => `<span class="lp-chip">${d}</span>`).join('')
+          : '<span class="lp-chip same">Same parameters (re-run)</span>';
+      }
+      prevSnap = curSnap;
+    }
+  };
 })();
 </script>
 </body>

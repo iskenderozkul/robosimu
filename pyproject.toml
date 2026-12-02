@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "robosimu"
-version = "1.1.0"
+version = "1.3.0"
 description = "Two-phase proprioceptive-visual 1/e reaching (PV-Governor) and dependency-light rigid-body arm simulator: kinematics, dynamics, motors, energy"
 readme = "README.md"
 requires-python = ">=3.10"

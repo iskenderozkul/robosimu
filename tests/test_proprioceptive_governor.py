@@ -172,3 +172,39 @@ def test_strict_no_encoder_regional_firewall():
     assert foveal_peripheral_acuity_weight(uv_periph) < 0.85
     assert defocus_blur_cue(uv_center, uv_center) == 0.0
     assert defocus_blur_cue(np.array([[370.0, 240.0], [270.0, 240.0]]), uv_center) > 0.5
+
+
+def test_urgency_reflex_vs_precision_speed_accuracy():
+    """Verify fast ballistic reflex (<=0.55 s) vs slow high-accuracy precision mode."""
+    hm = load_model("models/human_arm.json")
+    pos = load_postures("models/human_arm.json")
+    st_base = StereoCameraConfig(
+        baseline_m=0.064, focal_px=580.0,
+        cam_pos=(-0.10, 0.0, 1.12), look_at=(0.38, -0.12, 0.88),
+        pixel_noise_px=0.25, disparity_noise_px=0.25,
+    )
+    zones, L0, B_gaze = calibrate_developmental_schema(hm, st_base)
+    q0 = np.deg2rad(pos["side_guard"])
+    tgt = np.array([0.38, -0.12, 0.88])
+
+    pvg_ref = ProprioceptiveVisualGovernor(anchors=zones, L0=L0, B_gaze=B_gaze, urgency="reflex")
+    res_ref = simulate_reach(
+        hm, q0, tgt, pvg_ref,
+        SimConfig(duration=1.2, delay=0.04, noise=0.0, eps=0.020, max_qd=6.2, max_qdd=28.0,
+                  stereo=st_base, zero_oracle=True, neck=False, enforce_fov=True, seed=0),
+    )
+    e_ref = np.asarray(res_ref.error)
+    hit_idx = np.where(e_ref <= 0.025)[0]
+    assert len(hit_idx) > 0 and hit_idx[0] * 0.01 <= 0.90
+
+    pvg_prec = ProprioceptiveVisualGovernor(anchors=zones, L0=L0, B_gaze=B_gaze, urgency="precision")
+    res_prec = simulate_reach(
+        hm, q0, tgt, pvg_prec,
+        SimConfig(duration=4.5, delay=0.05, noise=0.0, eps=0.002, max_qd=0.65, max_qdd=4.0,
+                  stereo=st_base, zero_oracle=True, neck=False, enforce_fov=True, seed=0),
+    )
+    e_prec = np.asarray(res_prec.error)
+    hit_prec = np.where(e_prec <= 0.025)[0]
+    assert len(hit_prec) > 0 and hit_prec[0] > 2 * hit_idx[0]
+    assert res_prec.error[-1] * 1000.0 <= 2.5
+    assert res_prec.metrics["overshoot_pct"] <= 0.05

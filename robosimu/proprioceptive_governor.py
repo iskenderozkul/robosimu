@@ -37,6 +37,8 @@ from .perceptual_governor import PerceptualGovernor
 from .proprioception import (
     EndRangeProprioceptionConfig,
     ProprioceptiveObservation,
+    defocus_blur_cue,
+    foveal_peripheral_acuity_weight,
     sense_end_range_tension,
     tension_band_label,
     uv_to_trunk_optical,
@@ -82,6 +84,15 @@ SIX_AXIS_REGIONAL_ATLAS_RAD: list[tuple[str, list[float]]] = [
 ]
 
 
+URGENCY_PROFILES: dict[str, dict[str, float]] = {
+    "reflex": {"k_scale": 1.50, "qmax_launch": 6.20, "qmax_vis": 5.50, "g_prop": 7.80, "ramp_s": 0.015, "blend_s": 0.04, "eps_px": 4.20},
+    "fast": {"k_scale": 1.18, "qmax_launch": 2.80, "qmax_vis": 2.40, "g_prop": 3.80, "ramp_s": 0.035, "blend_s": 0.07, "eps_px": 0.90},
+    "normal": {"k_scale": 1.00, "qmax_launch": 1.65, "qmax_vis": 1.55, "g_prop": 2.60, "ramp_s": 0.060, "blend_s": 0.10, "eps_px": 0.35},
+    "careful": {"k_scale": 0.78, "qmax_launch": 1.05, "qmax_vis": 0.95, "g_prop": 1.80, "ramp_s": 0.090, "blend_s": 0.12, "eps_px": 0.28},
+    "precision": {"k_scale": 0.55, "qmax_launch": 0.65, "qmax_vis": 0.58, "g_prop": 1.25, "ramp_s": 0.120, "blend_s": 0.15, "eps_px": 0.20},
+}
+
+
 def _derive_gaze_bias(J_center: np.ndarray) -> np.ndarray:
     """Derive a coarse (5, 2) proximal joint bias from a central image Jacobian."""
     Ju = np.asarray(J_center[:2, :5], float)
@@ -115,12 +126,16 @@ class ProprioceptiveVisualGovernor:
         nwin: int = 6,
         T: float = 0.01,
         lam: float = 0.45,
-        eps_px: float = 0.35,
-        qmax_launch: float = 1.65,
-        qmax_vis: float = 1.55,
-        g_prop: float = 2.6,
+        eps_px: float | None = None,
+        qmax_launch: float | None = None,
+        qmax_vis: float | None = None,
+        g_prop: float | None = None,
         g_gaze: float = 0.65,
-        blend_s: float = 0.10,
+        urgency: str = "normal",
+        k_scale: float | None = None,
+        ramp_s: float | None = None,
+        use_foveal_blur: bool = True,
+        blend_s: float | None = None,
         decay_s: float = 0.22,
         sigma_psi: float = 0.38,
         sigma_s: float = 0.55,
@@ -164,6 +179,11 @@ class ProprioceptiveVisualGovernor:
             mid = min(range(len(self.zones)), key=lambda i: float(np.linalg.norm(self.zones[i][0] - self.psi_vis)))
             self.B_gaze = _derive_gaze_bias(self.zones[mid][2])
 
+        prof = URGENCY_PROFILES.get(str(urgency).lower(), URGENCY_PROFILES["normal"])
+        self.urgency = str(urgency).lower()
+        self.k_scale = float(prof["k_scale"] if k_scale is None else k_scale)
+        self.ramp_s = max(float(prof["ramp_s"] if ramp_s is None else ramp_s), 1e-3)
+        self.use_foveal_blur = bool(use_foveal_blur)
         self.use_proprio = bool(use_proprio)
         self.use_gaze_bias = bool(use_gaze_bias)
         self.use_efference_copy = bool(use_efference_copy)
@@ -172,12 +192,12 @@ class ProprioceptiveVisualGovernor:
         self.nwin = int(nwin)
         self.T = float(T)
         self.lam = float(lam)
-        self.eps_px = float(eps_px)
-        self.qmax_launch = float(qmax_launch)
-        self.qmax_vis = float(qmax_vis)
-        self.g_prop = float(g_prop)
+        self.eps_px = float(prof["eps_px"] if eps_px is None else eps_px)
+        self.qmax_launch = float(prof["qmax_launch"] if qmax_launch is None else qmax_launch)
+        self.qmax_vis = float(prof["qmax_vis"] if qmax_vis is None else qmax_vis)
+        self.g_prop = float(prof["g_prop"] if g_prop is None else g_prop)
         self.g_gaze = float(g_gaze)
-        self.blend_s = max(float(blend_s), 1e-3)
+        self.blend_s = max(float(prof["blend_s"] if blend_s is None else blend_s), 1e-3)
         self.decay_s = max(float(decay_s), 1e-3)
         self.sigma_psi = max(float(sigma_psi), 1e-3)
         self.sigma_s = max(float(sigma_s), 1e-3)
@@ -318,7 +338,7 @@ class ProprioceptiveVisualGovernor:
                 )
                 qd_prop = qd_prop + 0.45 * (self.B_gaze @ g_t)
 
-        ramp = min(1.0, max(0.30, float(obs.t_now) / 0.06))
+        ramp = min(1.0, max(0.30, float(obs.t_now) / self.ramp_s))
         qd_prop = qd_prop * ramp
         mx = float(np.max(np.abs(qd_prop)))
         if mx > self.qmax_launch:
@@ -423,7 +443,13 @@ class ProprioceptiveVisualGovernor:
             e_pred = e_bar
             d_eff = dl + lag + (len(self.buf) - 1) * self.T / 2.0 + hold / 2.0
 
-        k = self.c / max(d_eff, 1e-4)
+        fovea_w = 1.0
+        defocus_b = 0.0
+        if self.use_foveal_blur:
+            fovea_w = foveal_peripheral_acuity_weight(obs.hand, (self.cx, self.cy), self.focal_px)
+            defocus_b = defocus_blur_cue(obs.hand, obs.target, self.focal_px, 0.064)
+        blur_gain = (0.65 + 0.35 * fovea_w) * (1.0 - 0.15 * defocus_b)
+        k = self.k_scale * blur_gain * (self.c / max(d_eff, 1e-4))
         r = float(np.linalg.norm(e_pred))
         w_prox_vis = np.array([1.0, 1.0, 0.95, 0.72, 0.55], float)
         JWJ = (J_eff * w_prox_vis) @ J_eff.T + (self.lam ** 2) * np.eye(3)
@@ -449,6 +475,8 @@ class ProprioceptiveVisualGovernor:
             "joint_bands": joint_bands,
             "k": k,
             "r_px": r,
+            "foveal_acuity": float(fovea_w),
+            "defocus_blur": float(defocus_b),
             "delta_obs": dl,
             "delta_eff": d_eff,
             "L": self.L,
