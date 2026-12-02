@@ -121,6 +121,7 @@ class ProprioceptiveVisualGovernor:
         use_proprio: bool = True,
         use_gaze_bias: bool = True,
         use_efference_copy: bool = True,
+        use_boundary_projection: bool = True,
         gamma_ec: float = 0.55,
         c: float = 1.0 / math.e,
         nwin: int = 6,
@@ -187,6 +188,7 @@ class ProprioceptiveVisualGovernor:
         self.use_proprio = bool(use_proprio)
         self.use_gaze_bias = bool(use_gaze_bias)
         self.use_efference_copy = bool(use_efference_copy)
+        self.use_boundary_projection = bool(use_boundary_projection)
         self.gamma_ec = float(gamma_ec)
         self.c = float(c)
         self.nwin = int(nwin)
@@ -417,7 +419,7 @@ class ProprioceptiveVisualGovernor:
             if self.alpha <= 1e-4:
                 self.buf = []
             stop_cnt = int(np.sum(np.abs(psi) > 0.82))
-            if float(obs.t_now) > 1.2 and stop_cnt > 0:
+            if self.use_boundary_projection and float(obs.t_now) > 1.2 and stop_cnt > 0:
                 psi_err = float(np.sum(np.abs(psi - psi_goal)))
                 if psi_err < self.phase1_best_err - 0.02:
                     self.phase1_best_err = psi_err
@@ -494,66 +496,75 @@ class ProprioceptiveVisualGovernor:
         blur_gain = (0.65 + 0.35 * fovea_w) * (1.0 - 0.15 * defocus_b)
         k = self.k_scale * blur_gain * (self.c / max(d_eff, 1e-4))
         r = float(np.linalg.norm(e_pred))
-        ext_stretch = 0.0
-        if self._elbow_ext_sign != 0.0 and float(e_pred[2]) > 0.0:
-            ext_stretch = float(np.clip(((-self._elbow_ext_sign * float(psi[2])) - 0.72) / 0.20, 0.0, 1.0))
-        e_solve = np.array([e_pred[0], e_pred[1], e_pred[2] * (1.0 - ext_stretch * ext_stretch)], float)
-        r_solve = float(np.linalg.norm(e_solve))
-        wrist_scale = 1.0 - 0.92 * ext_stretch
-        w_act = np.array([1.0, 1.0, 0.95, 0.72 * wrist_scale, 0.55 * wrist_scale], float)
-        lam_eff = self.lam + 24.0 * (ext_stretch * ext_stretch)
-        JWJ_1 = (J_eff * w_act) @ J_eff.T + (lam_eff ** 2) * np.eye(3)
-        y1 = np.linalg.solve(JWJ_1, e_solve) if r_solve > self.eps_px else np.zeros(3)
-        sat_joints = 0
-        if self.use_proprio:
-            q_tent = -(w_act * (J_eff.T @ y1))
-            for j in range(5):
-                if abs(float(psi[j])) > 0.78 and float(psi[j]) * float(q_tent[j]) > 0.0:
-                    s_lim = float(np.clip((abs(float(psi[j])) - 0.78) / 0.14, 0.0, 1.0))
-                    w_act[j] *= (1.0 - s_lim) ** 2
-                    if s_lim > 0.65:
-                        sat_joints += 1
-        JWJ_2 = (J_eff * w_act) @ J_eff.T + (lam_eff ** 2) * np.eye(3)
-        y2 = np.linalg.solve(JWJ_2, e_solve) if r_solve > self.eps_px else np.zeros(3)
-        qd_vis = -k * w_act * (J_eff.T @ y2) if r_solve > self.eps_px else np.zeros(5)
-        if self._elbow_ext_sign != 0.0 and ext_stretch > 0.85 and (-self._elbow_ext_sign * float(psi[2])) < 0.92:
-            if self._elbow_ext_sign < 0.0:
-                qd_vis[2] = min(float(qd_vis[2]), -0.35)
-            else:
-                qd_vis[2] = max(float(qd_vis[2]), 0.35)
-        if ext_stretch > 0.65:
-            qd_vis[3:] += -1.8 * ext_stretch * psi[3:]
-        mx_v = float(np.max(np.abs(qd_vis)))
-        if mx_v > self.qmax_vis:
-            qd_vis *= self.qmax_vis / mx_v
+        if not self.use_boundary_projection:
+            w_prox_vis = np.array([1.0, 1.0, 0.95, 0.72, 0.55], float)
+            JWJ = (J_eff * w_prox_vis) @ J_eff.T + (self.lam ** 2) * np.eye(3)
+            qd_vis = -k * w_prox_vis * (J_eff.T @ np.linalg.solve(JWJ, e_pred)) if r > self.eps_px else np.zeros(5)
+            mx_v = float(np.max(np.abs(qd_vis)))
+            if mx_v > self.qmax_vis:
+                qd_vis *= self.qmax_vis / mx_v
+            self.hold_gain = 1.0
+        else:
+            ext_stretch = 0.0
+            if self._elbow_ext_sign != 0.0 and float(e_pred[2]) > 0.0:
+                ext_stretch = float(np.clip(((-self._elbow_ext_sign * float(psi[2])) - 0.72) / 0.20, 0.0, 1.0))
+            e_solve = np.array([e_pred[0], e_pred[1], e_pred[2] * (1.0 - ext_stretch * ext_stretch)], float)
+            r_solve = float(np.linalg.norm(e_solve))
+            wrist_scale = 1.0 - 0.92 * ext_stretch
+            w_act = np.array([1.0, 1.0, 0.95, 0.72 * wrist_scale, 0.55 * wrist_scale], float)
+            lam_eff = self.lam + 24.0 * (ext_stretch * ext_stretch)
+            JWJ_1 = (J_eff * w_act) @ J_eff.T + (lam_eff ** 2) * np.eye(3)
+            y1 = np.linalg.solve(JWJ_1, e_solve) if r_solve > self.eps_px else np.zeros(3)
+            sat_joints = 0
+            if self.use_proprio:
+                q_tent = -(w_act * (J_eff.T @ y1))
+                for j in range(5):
+                    if abs(float(psi[j])) > 0.78 and float(psi[j]) * float(q_tent[j]) > 0.0:
+                        s_lim = float(np.clip((abs(float(psi[j])) - 0.78) / 0.14, 0.0, 1.0))
+                        w_act[j] *= (1.0 - s_lim) ** 2
+                        if s_lim > 0.65:
+                            sat_joints += 1
+            JWJ_2 = (J_eff * w_act) @ J_eff.T + (lam_eff ** 2) * np.eye(3)
+            y2 = np.linalg.solve(JWJ_2, e_solve) if r_solve > self.eps_px else np.zeros(3)
+            qd_vis = -k * w_act * (J_eff.T @ y2) if r_solve > self.eps_px else np.zeros(5)
+            if self._elbow_ext_sign != 0.0 and ext_stretch > 0.85 and (-self._elbow_ext_sign * float(psi[2])) < 0.92:
+                if self._elbow_ext_sign < 0.0:
+                    qd_vis[2] = min(float(qd_vis[2]), -0.35)
+                else:
+                    qd_vis[2] = max(float(qd_vis[2]), 0.35)
+            if ext_stretch > 0.65:
+                qd_vis[3:] += -1.8 * ext_stretch * psi[3:]
+            mx_v = float(np.max(np.abs(qd_vis)))
+            if mx_v > self.qmax_vis:
+                qd_vis *= self.qmax_vis / mx_v
 
-        r_bar = float(np.linalg.norm(e_bar))
-        r_ang = float(math.hypot(float(e_bar[0]), float(e_bar[1])))
-        at_boundary = (ext_stretch > 0.80) or (sat_joints >= 2) or (sat_joints >= 1 and r_ang < 22.0)
-        if self.held_e_bar is not None:
-            if float(np.linalg.norm(e_bar - self.held_e_bar)) > 30.0:
-                self.held_e_bar = None
+            r_bar = float(np.linalg.norm(e_bar))
+            r_ang = float(math.hypot(float(e_bar[0]), float(e_bar[1])))
+            at_boundary = (ext_stretch > 0.80) or (sat_joints >= 2) or (sat_joints >= 1 and r_ang < 22.0)
+            if self.held_e_bar is not None:
+                if float(np.linalg.norm(e_bar - self.held_e_bar)) > 30.0:
+                    self.held_e_bar = None
+                    self.hold_gain = 1.0
+                    self.stall_time = 0.0
+                    self.best_r_boundary = r_bar
+            if self.alpha > 0.90 and r_bar > 28.0 and at_boundary and float(obs.t_now) > 0.85:
+                metric_now = r_ang if ext_stretch > 0.80 else r_bar
+                if metric_now < self.best_r_boundary - 1.2:
+                    self.best_r_boundary = metric_now
+                    self.stall_time = max(0.0, self.stall_time - 2.0 * dt_step)
+                else:
+                    self.stall_time += dt_step
+                wrists_centered = float(np.max(np.abs(psi[3:]))) < 0.35
+                if (self.stall_time > 0.28 and (ext_stretch <= 0.70 or wrists_centered)) or (
+                    ext_stretch > 0.85 and r_ang < 7.0 and wrists_centered and self.stall_time > 0.12
+                ):
+                    self.hold_gain = max(0.0, self.hold_gain - dt_step / 0.15)
+                    if self.hold_gain < 0.05 and self.held_e_bar is None:
+                        self.held_e_bar = e_bar.copy()
+            elif r_bar <= 28.0:
                 self.hold_gain = 1.0
                 self.stall_time = 0.0
-                self.best_r_boundary = r_bar
-        if self.alpha > 0.90 and r_bar > 28.0 and at_boundary and float(obs.t_now) > 0.85:
-            metric_now = r_ang if ext_stretch > 0.80 else r_bar
-            if metric_now < self.best_r_boundary - 1.2:
-                self.best_r_boundary = metric_now
-                self.stall_time = max(0.0, self.stall_time - 2.0 * dt_step)
-            else:
-                self.stall_time += dt_step
-            wrists_centered = float(np.max(np.abs(psi[3:]))) < 0.35
-            if (self.stall_time > 0.28 and (ext_stretch <= 0.70 or wrists_centered)) or (
-                ext_stretch > 0.85 and r_ang < 7.0 and wrists_centered and self.stall_time > 0.12
-            ):
-                self.hold_gain = max(0.0, self.hold_gain - dt_step / 0.15)
-                if self.hold_gain < 0.05 and self.held_e_bar is None:
-                    self.held_e_bar = e_bar.copy()
-        elif r_bar <= 28.0:
-            self.hold_gain = 1.0
-            self.stall_time = 0.0
-            self.best_r_boundary = min(self.best_r_boundary, r_bar)
+                self.best_r_boundary = min(self.best_r_boundary, r_bar)
 
         qd_prop = self._regional_launch(obs, psi, s_prop, J_rbf, s_tgt) if self.alpha < 0.999 else np.zeros(5)
         qd = self._apply_limit_damping(((1.0 - self.alpha) * qd_prop + self.alpha * qd_vis) * self.hold_gain, psi)

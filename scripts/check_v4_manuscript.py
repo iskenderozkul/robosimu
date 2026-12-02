@@ -202,6 +202,30 @@ def main(md_path):
             close(num(c[3].split("/")[0]), row["comp_settled"], 0, f"T14 {cur_s} {comp_key} comp_settled")
             close(num(c[4].split("[")[0]), row["hl_delta_ts_s"], 0.005, f"T14 {cur_s} {comp_key} HL_dTs")
             close(num(c[5]), row["cliffs_delta"], 0.005, f"T14 {cur_s} {comp_key} cliffs_delta")
+    # Table 15 (E6f unreachable-boundary ablation)
+    e6f_path = R / "E6" / "e6f_boundary_ablation.json"
+    if e6f_path.exists() and "Table: Table 15." in md:
+        e6f = {(r["target"], r["controller"]): r for r in json.loads(e6f_path.read_text(encoding="utf-8"))["rows"]}
+        cn15 = {
+            "PV-Governor (proposed)": "pvg",
+            "Unprojected PVG (abl.)": "pvg_unproj",
+            "Visual-only 1/e (abl.)": "pg",
+        }
+        cur_t = None
+        for c in table(md, 15):
+            if c[0]:
+                cur_t = c[0].strip().strip("`")
+            r = e6f[(cur_t, cn15[c[1]])]
+            close(num(c[2].split("/")[0]), r["fov_acquired"], 0, f"T15 {cur_t} {c[1]} fov")
+            close(num(c[3].split("/")[0]), r["arrested_count"], 0, f"T15 {cur_t} {c[1]} arrest")
+            close(num(c[4].split("±")[0]), r["final_error_mm_mean"], 0.02, f"T15 {cur_t} {c[1]} ef")
+            close(num(c[5]), r["tail_max_qd_rads_mean"], 0.0005, f"T15 {cur_t} {c[1]} tail_qd")
+            close(num(c[6]), r["tail_drift_mm_mean"], 0.02, f"T15 {cur_t} {c[1]} tail_drift")
+    # Prose consistency checks
+    if "non-synthetic" in md.lower():
+        bad.append("Prose check: 'non-synthetic' should be replaced by 'physically motivated, simulation-evaluated'")
+    if "1.38" in md and "1.57" in md and ("1.38–1.57" in md or "1.38\\text{--}1.57" in md):
+        bad.append("Prose check: stale E6c 1.38–1.57 s found; canonical is 1.30–1.49 s")
 
     print("checked; mismatches:", len(bad))
     for b in bad:

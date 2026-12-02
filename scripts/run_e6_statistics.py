@@ -72,6 +72,10 @@ def paired_perm_p(x: np.ndarray, y: np.ndarray, n_perm: int = 20000, seed: int =
     obs = abs(float(np.mean(diff)))
     if obs <= 1e-12:
         return 1.0
+    if len(diff) <= 12:
+        signs = np.array([[1.0 if (m >> j) & 1 else -1.0 for j in range(len(diff))] for m in range(1 << len(diff))])
+        means = np.abs((signs @ diff) / len(diff))
+        return float(np.mean(means >= obs - 1e-15))
     rng = np.random.default_rng(seed)
     signs = rng.choice([-1.0, 1.0], size=(n_perm, len(diff)))
     means = np.abs((signs @ diff) / len(diff))
@@ -212,24 +216,35 @@ def main() -> None:
         mat_d.append(np.column_stack(cols))
     res_d = analyze_suite("E6d", np.vstack(mat_d), ctrls_d, set_d, seed=2042)
 
+    # E6c_S1 and E6c_S2: 10 paired seeds each across 3 controllers (pvg, pg, pvg_no_ec)
+    ctrls_c = ["pvg", "pg", "pvg_no_ec"]
+    res_c = {}
+    for idx_sc, sc_name in enumerate(["S1", "S2"]):
+        cols_c, set_c = [], {}
+        for c in ctrls_c:
+            row = next(r for r in d["e6c"] if r["scenario"] == sc_name and r["controller"] == c)
+            cols_c.append(row["settling_times"])
+            set_c[c] = int(row["settled"])
+        res_c[f"E6c_{sc_name}"] = analyze_suite(f"E6c-{sc_name}", np.column_stack(cols_c), ctrls_c, set_c, seed=3042 + 100 * idx_sc)
+
     out = {
         "protocol": {
             "omnibus": "Tie-corrected Friedman chi^2_F with Kendall's concordance W",
-            "post_hoc": "Two-sided paired sign-flip permutation test (20,000 permutations) with Holm-Bonferroni step-down",
+            "post_hoc": "Two-sided paired sign-flip permutation test (exact 2^N for N<=12; 20,000 permutations otherwise) with Holm-Bonferroni step-down",
             "effect_size": "Hodges-Lehmann median paired time reduction (95% bootstrap CI, 10,000 resamples) and Cliff's delta",
             "proportions": "95% Wilson score confidence intervals",
         },
-        "suites": {"E6a": res_a, "E6b": res_b, "E6d": res_d},
+        "suites": {"E6a": res_a, "E6b": res_b, "E6c-S1": res_c["E6c_S1"], "E6c-S2": res_c["E6c_S2"], "E6d": res_d},
     }
     OUT_JSON.write_text(json.dumps(out, indent=2), encoding="utf-8")
 
     lines = [
         "# Experiment E6: Non-Parametric Statistical Comparison & Pareto Dominance",
         "",
-        "Generated from `reports/E6/e6_proprioceptive_benchmark.json` (`n_perm = 20,000`, `n_boot = 10,000`, `seed = 42`).",
+        "Generated from `reports/E6/e6_proprioceptive_benchmark.json` (`n_perm = 20,000` or exact $2^N$, `n_boot = 10,000`, `seed = 42`).",
         "",
     ]
-    for s in (res_a, res_b, res_d):
+    for s in (res_a, res_b, res_c["E6c_S1"], res_c["E6c_S2"], res_d):
         lines.append(f"## {s['suite']} ($N = {s['n_blocks']}$, $k = {s['k_controllers']}$)")
         lines.append(
             f"- **Friedman omnibus:** $\\chi^2_F = {s['friedman_chi2']:.2f}$ ($\\mathrm{{df}}={s['df']}$, "
