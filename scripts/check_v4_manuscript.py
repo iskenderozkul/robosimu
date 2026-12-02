@@ -177,11 +177,27 @@ def main(md_path):
             close(num(c[3]), round(r["settling_time_s_mean"], 2), 0.01, f"T13 {cur_d} {c[1]} Ts")
             close(num(c[4]), round(r["overshoot_pct_max"], 2), 0.01, f"T13 {cur_d} {c[1]} maxOS")
             close(num(c[5]), round(r["final_error_mm_mean"], 2), 0.02, f"T13 {cur_d} {c[1]} ef")
-    # Table 14 (E6 non-parametric statistical comparison)
+    # Table 14 (E6c human-scale S1/S2 summary)
+    if e6_path.exists() and "Table: Table 14." in md:
+        e6 = json.loads(e6_path.read_text(encoding="utf-8"))
+        e6c = {(r["scenario"], r["controller"]): r for r in e6["e6c"]}
+        cn14c = {
+            "PV-Governor (proposed)": "pvg",
+            "Visual-only 1/e (abl.)": "pg",
+            "No efference copy (abl.)": "pvg_no_ec",
+        }
+        for c in table(md, 14):
+            sc = c[0].strip().split()[0]
+            r = e6c[(sc, cn14c[c[1]])]
+            close(num(c[2].split("/")[0]), r["settled"], 0, f"T14 {sc} {c[1]} settled")
+            close(num(c[3].split("±")[0]), r["settling_time_s_mean"], 0.01, f"T14 {sc} {c[1]} Ts")
+            close(num(c[4].split("±")[0]), r["overshoot_pct_mean"], 0.01, f"T14 {sc} {c[1]} OS")
+            close(num(c[5].split("±")[0]), r["final_error_mm_mean"], 0.02, f"T14 {sc} {c[1]} ef")
+    # Table 15 (E6 non-parametric statistical comparison)
     e6s_path = R / "E6" / "e6_statistical_comparison.json"
-    if e6s_path.exists() and "Table: Table 14." in md:
+    if e6s_path.exists() and "Table: Table 15." in md:
         e6s = json.loads(e6s_path.read_text(encoding="utf-8"))["suites"]
-        cn14 = {
+        cn15s = {
             "Visual-only 1/e (abl.)": "pg",
             "No gaze bias (abl.)": "pvg_no_gaze",
             "No efference copy (abl.)": "pvg_no_ec",
@@ -191,39 +207,41 @@ def main(md_path):
             "Retuned P* k=1.5 (base.)": "fixed_tuned",
         }
         cur_s = None
-        for c in table(md, 14):
+        for c in table(md, 15):
             if c[0]:
                 cur_s = c[0].strip().split()[0]
-            comp_key = cn14[c[1]]
+            comp_key = cn15s[c[1]]
             row = next(r for r in e6s[cur_s]["contrasts"] if r["comparator"] == comp_key)
             rk_parts = [num(x) for x in c[2].split("/")]
-            close(rk_parts[0], row["pvg_mean_rank"], 0.02, f"T14 {cur_s} {comp_key} pvg_rank")
-            close(rk_parts[1], row["comp_mean_rank"], 0.02, f"T14 {cur_s} {comp_key} comp_rank")
-            close(num(c[3].split("/")[0]), row["comp_settled"], 0, f"T14 {cur_s} {comp_key} comp_settled")
-            close(num(c[4].split("[")[0]), row["hl_delta_ts_s"], 0.005, f"T14 {cur_s} {comp_key} HL_dTs")
-            close(num(c[5]), row["cliffs_delta"], 0.005, f"T14 {cur_s} {comp_key} cliffs_delta")
-    # Table 15 (E6f unreachable-boundary ablation)
+            close(rk_parts[0], row["pvg_mean_rank"], 0.02, f"T15 {cur_s} {comp_key} pvg_rank")
+            close(rk_parts[1], row["comp_mean_rank"], 0.02, f"T15 {cur_s} {comp_key} comp_rank")
+            close(num(c[3].split("/")[0]), row["comp_settled"], 0, f"T15 {cur_s} {comp_key} comp_settled")
+            close(num(c[4].split("[")[0]), row["hl_delta_ts_s"], 0.005, f"T15 {cur_s} {comp_key} HL_dTs")
+            close(num(c[5]), row["cliffs_delta"], 0.005, f"T15 {cur_s} {comp_key} cliffs_delta")
+    # Table 16 (E6f unreachable-boundary ablation)
     e6f_path = R / "E6" / "e6f_boundary_ablation.json"
-    if e6f_path.exists() and "Table: Table 15." in md:
+    if e6f_path.exists() and "Table: Table 16." in md:
         e6f = {(r["target"], r["controller"]): r for r in json.loads(e6f_path.read_text(encoding="utf-8"))["rows"]}
-        cn15 = {
+        cn16 = {
             "PV-Governor (proposed)": "pvg",
             "Unprojected PVG (abl.)": "pvg_unproj",
             "Visual-only 1/e (abl.)": "pg",
         }
         cur_t = None
-        for c in table(md, 15):
+        for c in table(md, 16):
             if c[0]:
                 cur_t = c[0].strip().strip("`")
-            r = e6f[(cur_t, cn15[c[1]])]
-            close(num(c[2].split("/")[0]), r["fov_acquired"], 0, f"T15 {cur_t} {c[1]} fov")
-            close(num(c[3].split("/")[0]), r["arrested_count"], 0, f"T15 {cur_t} {c[1]} arrest")
-            close(num(c[4].split("±")[0]), r["final_error_mm_mean"], 0.02, f"T15 {cur_t} {c[1]} ef")
-            close(num(c[5]), r["tail_max_qd_rads_mean"], 0.0005, f"T15 {cur_t} {c[1]} tail_qd")
-            close(num(c[6]), r["tail_drift_mm_mean"], 0.02, f"T15 {cur_t} {c[1]} tail_drift")
+            r = e6f[(cur_t, cn16[c[1]])]
+            close(num(c[2].split("/")[0]), r["fov_acquired"], 0, f"T16 {cur_t} {c[1]} fov")
+            close(num(c[3].split("/")[0]), r["arrested_count"], 0, f"T16 {cur_t} {c[1]} arrest")
+            close(num(c[4].split("±")[0]), r["final_error_mm_mean"], 0.02, f"T16 {cur_t} {c[1]} ef")
+            close(num(c[5]), r["tail_max_qd_rads_mean"], 0.0005, f"T16 {cur_t} {c[1]} tail_qd")
+            close(num(c[6]), r["tail_drift_mm_mean"], 0.02, f"T16 {cur_t} {c[1]} tail_drift")
     # Prose consistency checks
     if "non-synthetic" in md.lower():
         bad.append("Prose check: 'non-synthetic' should be replaced by 'physically motivated, simulation-evaluated'")
+    if "across five sub-studies" in md.lower():
+        bad.append("Prose check: E6 now has six sub-studies (E6a-E6f)")
     if "1.38" in md and "1.57" in md and ("1.38–1.57" in md or "1.38\\text{--}1.57" in md):
         bad.append("Prose check: stale E6c 1.38–1.57 s found; canonical is 1.30–1.49 s")
 
